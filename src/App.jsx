@@ -41,7 +41,8 @@ export default function App() {
             {/* Existing global shell preserved for all other pages */}
             <Route element={<AppShell />}>
               <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login" element={<LoginPage initialMode="login" />} />
+              <Route path="/signup" element={<LoginPage initialMode="signup" />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/start" element={<StartBusinessPage />} />
               <Route path="/run" element={<ManageBusinessPage />} />

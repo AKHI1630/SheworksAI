@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Loader2,
   Languages,
+  LogIn,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { AudioWave } from '../components/AudioWave';
@@ -66,7 +67,7 @@ const MENU_LINKS = [
 ];
 
 export default function AssistantPage() {
-  const { user, accessToken } = useAuth();
+  const { user, isGuest, accessToken } = useAuth();
   const { languagePreference, isManualOverride, setAutoMode } = useLanguagePreference();
   const { totals, summaries } = useDailySummaries();
 
@@ -765,6 +766,17 @@ export default function AssistantPage() {
                       </Link>
                     );
                   })}
+                  {isGuest && (
+                    <Link
+                      to="/login"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="mt-1 flex items-center gap-2.5 rounded-xl border-t border-cream-200 px-3.5 py-2.5 text-xs font-bold text-sage-700 hover:bg-white transition-colors"
+                    >
+                      <LogIn className="h-4 w-4 shrink-0" />
+                      <span>Login / Save Account</span>
+                    </Link>
+                  )}
                 </nav>
               )}
             </div>
