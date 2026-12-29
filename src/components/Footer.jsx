@@ -1,17 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { BrandMark } from './BrandMark';
-import { MugguDivider } from './MugguDecor';
 import { MapPin, HeartHandshake } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="relative mt-20 border-t border-cream-300/90 bg-cream-50/90 paper-grain">
+    <footer className="relative mt-20 border-t border-cream-200 bg-cream-50/80">
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-10 sm:px-6 lg:px-8">
-        <div className="flex justify-center mb-10">
-          <MugguDivider className="w-44 sm:w-52 h-auto" />
-        </div>
-
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <BrandMark size="md" showTagline />
@@ -73,9 +68,9 @@ export default function Footer() {
                 Settings
               </Link>
             </div>
-            <p className="mt-5 rounded-2xl border border-cream-300 bg-white/80 p-3.5 text-xs leading-relaxed text-ink-muted">
-              Sample data is displayed across the workspace in Phase 1. Voice AI, backend storage,
-              and PDF exports will connect in upcoming phases.
+            <p className="mt-5 rounded-2xl bg-white/80 p-3.5 text-xs leading-relaxed text-ink-muted">
+              Guest mode works without signing in. Daily summaries stay in local session state until
+              optional cloud persistence is enabled.
             </p>
           </div>
         </div>

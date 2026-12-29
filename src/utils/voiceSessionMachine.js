@@ -126,6 +126,40 @@ export function voiceSessionReducer(session, event) {
 }
 
 /**
+ * Pure STT error policy classifier.
+ * Guarantees non-retryable provider errors and temporary network/provider
+ * errors immediately pause automatic microphone listening (zero uncontrolled retry loops).
+ */
+export function classifySttErrorPolicy(code) {
+  switch (code) {
+    case 'PROVIDER_QUOTA_EXHAUSTED':
+      return { action: 'pause_session', retryable: false, errorKey: 'quotaExceeded' };
+    case 'INSUFFICIENT_CREDITS':
+      return { action: 'pause_session', retryable: false, errorKey: 'insufficientCredits' };
+    case 'SARVAM_AUTH_FAILED':
+      return { action: 'pause_session', retryable: false, errorKey: 'authFailed' };
+    case 'SARVAM_NOT_CONFIGURED':
+      return { action: 'pause_session', retryable: false, errorKey: 'notConfigured' };
+    case 'SARVAM_BAD_REQUEST':
+    case 'INVALID_AUDIO_TYPE':
+    case 'AUDIO_TOO_LONG':
+    case 'AUDIO_TOO_LARGE':
+      return { action: 'pause_session', retryable: false, errorKey: 'generic' };
+    case 'NETWORK_ERROR':
+    case 'SARVAM_NETWORK_ERROR':
+      return { action: 'pause_with_retry', retryable: true, errorKey: 'networkError' };
+    case 'SARVAM_TIMEOUT':
+    case 'SARVAM_UNAVAILABLE':
+      return { action: 'pause_with_retry', retryable: true, errorKey: 'providerUnavailable' };
+    case 'NO_SPEECH_DETECTED':
+    case 'EMPTY_AUDIO':
+      return { action: 'resume_listening', retryable: true, errorKey: 'noSpeech' };
+    default:
+      return { action: 'pause_session', retryable: false, errorKey: 'generic' };
+  }
+}
+
+/**
  * Pure silence-based end-of-turn VAD evaluator (unit-testable outside the browser).
  */
 export function evaluateVadSample({

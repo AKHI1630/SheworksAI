@@ -23,7 +23,27 @@ const STRINGS = {
     startLive: 'Start Live Voice',
     endSession: 'End Conversation',
     interrupt: 'Interrupt',
+    retry: 'Retry',
+    resumeVoice: 'Resume Listening',
     textPlaceholder: 'Or type naturally in any language...',
+    sttErrors: {
+      quotaExceeded:
+        'Voice transcription limit reached. Listening is paused — continue by typing below, or tap Retry later.',
+      insufficientCredits:
+        'Voice credits are exhausted. Listening is paused — continue by typing below.',
+      authFailed:
+        'Voice service authentication failed. Listening is paused — check backend/.env or continue by typing below.',
+      notConfigured:
+        'Voice transcription is not configured on the backend. Continue by typing below.',
+      providerUnavailable:
+        'Voice service is temporarily unavailable. Listening is paused — tap Retry when ready or continue by typing below.',
+      networkError:
+        'Could not reach the voice server. Listening is paused — tap Retry or continue by typing below.',
+      noSpeech:
+        'No clear speech was detected. Please speak again or type below.',
+      generic:
+        'Voice transcription failed. Listening is paused — tap Retry or continue by typing below.',
+    },
     headings: {
       businessIdeas: 'Business Recommendations',
       schemes: 'Verified Government Schemes',
@@ -63,7 +83,27 @@ const STRINGS = {
     startLive: 'లైవ్ వాయిస్ ప్రారంభించండి',
     endSession: 'సంభాషణ ముగించండి',
     interrupt: 'ఆపండి',
+    retry: 'మళ్లీ ప్రయత్నించండి',
+    resumeVoice: 'మళ్లీ వినండి',
     textPlaceholder: 'లేదా మీ భాషలో ఇక్కడ టైప్ చేయండి...',
+    sttErrors: {
+      quotaExceeded:
+        'వాయిస్ లిమిట్ పూర్తయింది. మైక్రోఫోన్ వినడం ఆపాము — కింద టైప్ చేసి కొనసాగండి లేదా తర్వాత మళ్లీ ప్రయత్నించండి.',
+      insufficientCredits:
+        'వాయిస్ క్రెడిట్లు పూర్తయ్యాయి. మైక్రోఫోన్ ఆపాము — కింద టైప్ చేసి కొనసాగండి.',
+      authFailed:
+        'వాయిస్ సర్వీస్ అనుమతి విఫలమైంది. మైక్రోఫోన్ ఆపాము — దయచేసి కింద టైప్ చేసి కొనసాగండి.',
+      notConfigured:
+        'వాయిస్ ట్రాన్స్‌క్రిప్షన్ సెటప్ కాలేదు. కింద టైప్ చేసి కొనసాగండి.',
+      providerUnavailable:
+        'వాయిస్ సర్వీస్ తాత్కాలికంగా అందుబాటులో లేదు. మైక్రోఫోన్ ఆపాము — సిద్ధమైనప్పుడు మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.',
+      networkError:
+        'వాయిస్ సర్వర్‌కు కనెక్ట్ కాలేకపోయాము. మైక్రోఫోన్ ఆపాము — మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.',
+      noSpeech:
+        'మాటలు స్పష్టంగా వినిపించలేదు. మళ్లీ మాట్లాడండి లేదా కింద టైప్ చేయండి.',
+      generic:
+        'వాయిస్ ట్రాన్స్‌క్రిప్షన్ విఫలమైంది. మైక్రోఫోన్ ఆపాము — మళ్లీ ప్రయత్నించండి లేదా టైప్ చేయండి.',
+    },
     headings: {
       businessIdeas: 'వ్యాపార సూచనలు',
       schemes: 'ధృవీకరించిన ప్రభుత్వ పథకాలు',
@@ -103,7 +143,27 @@ const STRINGS = {
     startLive: 'लाइव वॉयस शुरू करें',
     endSession: 'बातचीत समाप्त करें',
     interrupt: 'रोकें',
+    retry: 'फिर से प्रयास करें',
+    resumeVoice: 'फिर से सुनें',
     textPlaceholder: 'या किसी भी भाषा में यहाँ लिखें...',
+    sttErrors: {
+      quotaExceeded:
+        'वॉयस सीमा पूरी हो गई है। माइक्रोफ़ोन सुनना रोक दिया गया है — नीचे लिखकर जारी रखें या बाद में फिर से प्रयास करें।',
+      insufficientCredits:
+        'वॉयस क्रेडिट समाप्त हो गए हैं। माइक्रोफ़ोन रोक दिया गया है — नीचे लिखकर जारी रखें।',
+      authFailed:
+        'वॉयस सेवा प्रमाणीकरण विफल रहा। माइक्रोफ़ोन रोक दिया गया है — कृपया नीचे लिखकर जारी रखें।',
+      notConfigured:
+        'वॉयस ट्रांसक्रिप्शन कॉन्फ़िगर नहीं है। नीचे लिखकर जारी रखें।',
+      providerUnavailable:
+        'वॉयस सेवा अस्थायी रूप से अनुपलब्ध है। माइक्रोफ़ोन रोक दिया गया है — तैयार होने पर फिर से प्रयास करें या नीचे लिखें।',
+      networkError:
+        'वॉयस सर्वर से संपर्क नहीं हो पाया। माइक्रोफ़ोन रोक दिया गया है — फिर से प्रयास करें या नीचे लिखें।',
+      noSpeech:
+        'स्पष्ट आवाज़ नहीं मिली। कृपया फिर से बोलें या नीचे लिखें।',
+      generic:
+        'वॉयस ट्रांसक्रिप्शन विफल रहा। माइक्रोफ़ोन रोक दिया गया है — फिर से प्रयास करें या नीचे लिखें।',
+    },
     headings: {
       businessIdeas: 'व्यवसाय सुझाव',
       schemes: 'सत्यापित सरकारी योजनाएँ',

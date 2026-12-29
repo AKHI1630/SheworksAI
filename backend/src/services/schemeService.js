@@ -109,6 +109,21 @@ export function searchVerifiedSchemes(
   return [];
 }
 
+/**
+ * Deterministically classify published benefits so UI & AI never mislabel a loan as a grant.
+ */
+export function classifyAssistanceTypes(scheme) {
+  const text = [scheme?.purpose || '', ...(scheme?.benefits || [])].join(' ').toLowerCase();
+  const types = [];
+  if (/\bloan|credit\b/.test(text)) types.push({ key: 'loan', label: 'Loan (repayable)' });
+  if (/\bsubvention|subsidy\b/.test(text)) types.push({ key: 'subsidy', label: 'Interest subvention / subsidy' });
+  if (/\bgrant\b/.test(text)) types.push({ key: 'grant', label: 'Grant' });
+  if (/\btoolkit|e-voucher\b/.test(text)) types.push({ key: 'toolkit', label: 'Toolkit incentive' });
+  if (/\btraining|stipend\b/.test(text)) types.push({ key: 'training', label: 'Training & stipend' });
+  if (/\bdigital transaction incentive|incentive\b/.test(text)) types.push({ key: 'incentive', label: 'Incentive' });
+  return types;
+}
+
 /** Transform backend scheme record into safe frontend card payload. */
 export function toSchemeCardPayload(scheme) {
   return {
@@ -118,6 +133,7 @@ export function toSchemeCardPayload(scheme) {
     geography: scheme.geography,
     summary: scheme.purpose,
     benefits: scheme.verificationStatus === 'verified' ? scheme.benefits || [] : [],
+    assistanceTypes: scheme.verificationStatus === 'verified' ? classifyAssistanceTypes(scheme) : [],
     eligibilityOverview: scheme.eligibilityOverview,
     verificationStatus: scheme.verificationStatus,
     officialApplicationUrl: isSafeOfficialUrl(scheme.officialApplicationUrl)

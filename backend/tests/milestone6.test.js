@@ -294,15 +294,32 @@ test('export and delete isolate data and handle DB failures honestly', async () 
   assert.equal(failRes.ok, false);
 });
 
-test('unconfigured /api/memory routes return honest 503 via Express', async () => {
-  const app = createApp(loadConfig());
-  const srv = app.listen(0);
-  const { port } = srv.address();
+test('unconfigured /api/memory routes return honest 503 via Express (and 401 when configured without token)', async () => {
+  const unconfiguredCfg = {
+    ...loadConfig(),
+    supabase: { configured: false, url: '' },
+  };
+  const appUnconf = createApp(unconfiguredCfg);
+  const srv1 = appUnconf.listen(0);
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/memory/profile`);
+    const res = await fetch(`http://127.0.0.1:${srv1.address().port}/api/memory/profile`);
     assert.equal(res.status, 503);
     assert.equal((await res.json()).code, 'SUPABASE_NOT_CONFIGURED');
   } finally {
-    srv.close();
+    srv1.close();
+  }
+
+  const configuredCfg = {
+    ...loadConfig(),
+    supabase: { configured: true, url: 'https://example.supabase.co' },
+  };
+  const appConf = createApp(configuredCfg);
+  const srv2 = appConf.listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv2.address().port}/api/memory/profile`);
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).code, 'UNAUTHORIZED');
+  } finally {
+    srv2.close();
   }
 });

@@ -1,9 +1,10 @@
 import React from 'react';
 import { Info } from 'lucide-react';
-import { EligibilityStatusBadge, ELIGIBILITY_STATUS_CONFIG } from './EligibilityStatusBadge';
+import { EligibilityStatusBadge } from './EligibilityStatusBadge';
 
 /**
- * Editable eligibility criterion row with provenance label and status control.
+ * Editable eligibility criterion row with provenance label.
+ * Uses clean whitespace & soft tonal surface instead of nested box borders.
  *
  * Data semantics guard:
  * Never maps business profit, sales, or money received to household income
@@ -29,41 +30,46 @@ export function EligibilityCriterionItem({ criterion, onChange }) {
   };
 
   return (
-    <div className="rounded-2xl border border-cream-300/90 bg-white/95 p-4 space-y-3">
+    <div className="border-b border-cream-200 py-4 first:pt-2 last:border-b-0 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-ink">{label}</p>
+          <p className="text-sm font-semibold text-ink">{label}</p>
           {publishedRule && (
-            <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-              Published condition: {publishedRule}
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+              {publishedRule}
             </p>
           )}
         </div>
         <EligibilityStatusBadge status={status} />
       </div>
 
-      {/* Provenance badge showing where a prefilled value originated */}
-      {provenance && (
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-cream-100 border border-cream-300 px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">
+      {/* Provenance pill only when user actually supplied a value */}
+      {provenance && value !== null && value !== undefined && value !== '' && (
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-cream-100 px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">
           <Info className="h-3 w-3 text-sage-600 shrink-0" />
-          <span>Source: {provenance}</span>
+          <span>{provenance}</span>
         </div>
       )}
 
-      {/* Editable value control + manual status selector */}
-      <div className="grid gap-3 sm:grid-cols-2 items-center">
-        <div>
-          {inputType === 'boolean' ? (
-            <div className="inline-flex rounded-xl bg-cream-100 p-1 border border-cream-300" role="group" aria-label={label}>
-              {[
-                { val: true, text: 'Yes' },
-                { val: false, text: 'No' },
-                { val: null, text: 'Unsure' },
-              ].map((opt) => (
+      {/* Control matching the actual criterion inputType */}
+      <div>
+        {inputType === 'boolean' ? (
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={label}
+          >
+            {[
+              { val: true, text: 'Yes / I meet this' },
+              { val: false, text: 'No / I do not meet this' },
+              { val: null, text: 'Not sure' },
+            ].map((opt) => {
+              const selected = value === opt.val;
+              return (
                 <button
                   key={String(opt.val)}
                   type="button"
-                  aria-pressed={value === opt.val}
+                  aria-pressed={selected}
                   onClick={() =>
                     updateField({
                       value: opt.val,
@@ -76,71 +82,61 @@ export function EligibilityCriterionItem({ criterion, onChange }) {
                           : 'unknown',
                     })
                   }
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                    value === opt.val
-                      ? 'bg-sage-600 text-white shadow-sm'
-                      : 'text-ink-soft hover:bg-white'
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-sage-300 ${
+                    selected
+                      ? opt.val === false
+                        ? 'bg-peach-500 text-white'
+                        : opt.val === true
+                        ? 'bg-sage-600 text-white'
+                        : 'bg-ink text-white'
+                      : 'bg-cream-100 text-ink-soft hover:bg-cream-200 border border-cream-300'
                   }`}
                 >
                   {opt.text}
                 </button>
-              ))}
-            </div>
-          ) : inputType === 'select' ? (
-            <select
-              aria-label={label}
-              value={value ?? ''}
-              onChange={(e) =>
-                updateField({
-                  value: e.target.value,
-                  provenance: 'Edited by you now',
-                  status: e.target.value ? 'needs_confirmation' : 'unknown',
-                })
-              }
-              className="w-full rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-xs font-medium text-ink focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200"
-            >
-              <option value="">Select value...</option>
-              {options.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type={inputType}
-              aria-label={label}
-              value={value ?? ''}
-              onChange={(e) =>
-                updateField({
-                  value: e.target.value,
-                  provenance: 'Edited by you now',
-                  status: e.target.value ? 'needs_confirmation' : 'unknown',
-                })
-              }
-              placeholder="Enter value to review"
-              className="w-full rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-xs font-medium text-ink focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200"
-            />
-          )}
-        </div>
-
-        <div>
-          <label className="sr-only" htmlFor={`status-${id}`}>
-            Status for {label}
-          </label>
+              );
+            })}
+          </div>
+        ) : inputType === 'select' ? (
           <select
-            id={`status-${id}`}
-            value={status}
-            onChange={(e) => updateField({ status: e.target.value })}
-            className="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-xs font-medium text-ink-soft focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200"
+            aria-label={label}
+            value={value ?? ''}
+            onChange={(e) =>
+              updateField({
+                value: e.target.value,
+                provenance: 'Entered by you now',
+                status: e.target.value ? 'needs_confirmation' : 'unknown',
+              })
+            }
+            className="w-full sm:max-w-xs rounded-xl border border-cream-300 bg-white px-3 py-2 text-xs font-medium text-ink focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200"
           >
-            {Object.entries(ELIGIBILITY_STATUS_CONFIG).map(([key, cfg]) => (
-              <option key={key} value={key}>
-                Status: {cfg.label}
+            <option value="">Select value...</option>
+            {options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
               </option>
             ))}
           </select>
-        </div>
+        ) : (
+          <input
+            type={inputType}
+            aria-label={label}
+            value={value ?? ''}
+            onChange={(e) =>
+              updateField({
+                value: e.target.value,
+                provenance: 'Entered by you now',
+                status: e.target.value ? 'needs_confirmation' : 'unknown',
+              })
+            }
+            placeholder={
+              inputType === 'number'
+                ? 'Enter numeric value'
+                : 'Enter value to evaluate'
+            }
+            className="w-full sm:max-w-xs rounded-xl border border-cream-300 bg-white px-3 py-2 text-xs font-medium text-ink focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200"
+          />
+        )}
       </div>
 
       {criterion.reason && (
@@ -149,7 +145,7 @@ export function EligibilityCriterionItem({ criterion, onChange }) {
 
       {(criterion.sourceUrl || criterion.sourceTitle) && (
         <p className="text-[11px] text-ink-subtle">
-          Evidence:{' '}
+          Official source:{' '}
           {criterion.sourceUrl ? (
             <a
               href={criterion.sourceUrl}
@@ -166,7 +162,7 @@ export function EligibilityCriterionItem({ criterion, onChange }) {
       )}
 
       {caution && (
-        <p className="rounded-xl bg-ochre-50/80 border border-ochre-200 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+        <p className="rounded-xl bg-ochre-50/80 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
           {caution}
         </p>
       )}

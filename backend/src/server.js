@@ -17,7 +17,7 @@ const server = app.listen(config.port, () => {
   );
   console.log(`CORS allowed origin(s): ${config.allowedOrigins.join(', ')}`);
   console.log(
-    `Provider integrations not connected yet (env keys present: SARVAM=${config.providerKeysPresent.sarvam}, GEMINI=${config.providerKeysPresent.gemini})`
+    `Provider status: SARVAM=${config.providerKeysPresent.sarvam}, GEMINI=${config.providerKeysPresent.gemini}, SUPABASE=${config.providerKeysPresent.supabase}`
   );
 });
 

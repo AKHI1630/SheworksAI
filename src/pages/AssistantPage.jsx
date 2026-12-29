@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { AudioWave } from '../components/AudioWave';
-import { MugguCorner } from '../components/MugguDecor';
 import { DynamicAnswerPanel } from '../components/assistant/DynamicAnswerPanel';
 import { useAuth } from '../context/AuthContext';
 import { useLanguagePreference } from '../context/LanguageContext';
@@ -35,6 +34,7 @@ import {
 } from '../utils/languageConfig';
 import {
   VOICE_STATES,
+  classifySttErrorPolicy,
   createInitialVoiceSessionState,
   voiceSessionReducer,
 } from '../utils/voiceSessionMachine';
@@ -95,12 +95,15 @@ export default function AssistantPage() {
   const [docStatusesByScheme, setDocStatusesByScheme] = useState({});
   const [notice, setNotice] = useState('');
   const [lastFailedTurn, setLastFailedTurn] = useState(null);
+  const [lastFailedAudio, setLastFailedAudio] = useState(null);
+  const [sttRetryable, setSttRetryable] = useState(true);
 
   const menuRef = useRef(null);
   const liveMicRef = useRef(null);
   const audioRef = useRef(null);
   const abortRef = useRef(null);
   const sessionActiveRef = useRef(false);
+  const voicePausedRef = useRef(false);
   const stateRef = useRef(session.state);
 
   useEffect(() => {
@@ -180,10 +183,10 @@ export default function AssistantPage() {
   }, []);
 
   const resumeLiveListeningIfActive = useCallback(() => {
-    if (sessionActiveRef.current && liveMicRef.current) {
+    if (sessionActiveRef.current && liveMicRef.current && !voicePausedRef.current) {
       liveMicRef.current.resumeListening();
       dispatch({ type: 'READY_TO_LISTEN' });
-    } else {
+    } else if (!voicePausedRef.current) {
       dispatch({ type: 'SPEAKING_END' });
     }
   }, []);
@@ -246,7 +249,10 @@ export default function AssistantPage() {
       abortRef.current = controller;
 
       const cur = latestRef.current;
-      dispatch({ type: 'SPEECH_END' });
+      const keepVoicePaused = !speakReply && voicePausedRef.current;
+      if (!keepVoicePaused) {
+        dispatch({ type: 'SPEECH_END' });
+      }
       setLastFailedTurn(null);
 
       const schemeDocs =
@@ -344,7 +350,9 @@ export default function AssistantPage() {
         if (speakReply && !res.ttsSupported && res.ttsReason) {
           setNotice(res.ttsReason);
         }
-        resumeLiveListeningIfActive();
+        if (!keepVoicePaused) {
+          resumeLiveListeningIfActive();
+        }
       }
     },
     [cancelInFlight, playSpeech, resumeLiveListeningIfActive]
@@ -372,18 +380,40 @@ export default function AssistantPage() {
       if (sttRes.aborted) return;
 
       if (!sttRes.ok) {
-        setNotice(sttRes.message);
-        if (sttRes.code === 'NETWORK_ERROR') {
-          dispatch({ type: 'RECONNECTING', message: sttRes.message });
-          setTimeout(() => {
-            if (sessionActiveRef.current) resumeLiveListeningIfActive();
-          }, 1800);
-        } else {
+        const policy = classifySttErrorPolicy(sttRes.code);
+        const activeLoc =
+          (cur.isManualOverride && cur.languagePreference.overrideLocale) ||
+          cur.languageContext.activeLocale ||
+          'en-IN';
+        const locStrings = getWorkspaceStrings(activeLoc);
+        const friendlyMessage =
+          locStrings.sttErrors?.[policy.errorKey] || sttRes.message;
+
+        setNotice(friendlyMessage);
+
+        if (policy.action === 'resume_listening') {
+          setLastFailedAudio(null);
           resumeLiveListeningIfActive();
+          return;
         }
+
+        // Immediately keep microphone listening paused — NEVER auto-retry or auto-submit!
+        voicePausedRef.current = true;
+        liveMicRef.current?.pauseListening();
+        setSttRetryable(policy.retryable);
+        setLastFailedAudio(policy.retryable ? { blob, durationSeconds } : null);
+        dispatch({
+          type: 'ERROR',
+          code: sttRes.code,
+          message: friendlyMessage,
+          keepActive: true,
+        });
         return;
       }
 
+      voicePausedRef.current = false;
+      setLastFailedAudio(null);
+      setSttRetryable(true);
       setLastUserTranscript(sttRes.transcript);
       await executeChatTurn({
         userText: sttRes.transcript,
@@ -395,9 +425,27 @@ export default function AssistantPage() {
     [cancelInFlight, executeChatTurn, resumeLiveListeningIfActive]
   );
 
+  const handleRetryVoice = useCallback(async () => {
+    setNotice('');
+    voicePausedRef.current = false;
+    if (lastFailedAudio && sttRetryable && sessionActiveRef.current) {
+      const pending = lastFailedAudio;
+      setLastFailedAudio(null);
+      await handleUtteranceReady(pending);
+      return;
+    }
+    if (sessionActiveRef.current && liveMicRef.current) {
+      liveMicRef.current.resumeListening();
+      dispatch({ type: 'READY_TO_LISTEN' });
+    } else {
+      startLiveSession();
+    }
+  }, [handleUtteranceReady, lastFailedAudio, sttRetryable]);
+
   const startLiveSession = async () => {
     stopAudio();
     cancelInFlight();
+    voicePausedRef.current = false;
     setNotice('');
     dispatch({ type: 'START_REQUEST' });
 
@@ -426,6 +474,9 @@ export default function AssistantPage() {
     stopAudio();
     liveMicRef.current?.destroy();
     liveMicRef.current = null;
+    voicePausedRef.current = false;
+    setLastFailedAudio(null);
+    setSttRetryable(true);
     dispatch({ type: 'END_SESSION' });
   };
 
@@ -458,6 +509,8 @@ export default function AssistantPage() {
     setLanguageContext(createEmptyLanguageContext());
     setNotice('');
     setLastFailedTurn(null);
+    setLastFailedAudio(null);
+    setSttRetryable(true);
     setTextInput('');
   };
 
@@ -468,6 +521,10 @@ export default function AssistantPage() {
     }
     if (session.state === VOICE_STATES.SPEECH_DETECTED) {
       liveMicRef.current?.forceSubmitUtterance();
+      return;
+    }
+    if (session.state === VOICE_STATES.ERROR && session.active) {
+      handleRetryVoice();
       return;
     }
     if (session.active) {
@@ -553,6 +610,39 @@ export default function AssistantPage() {
     });
   };
 
+  const handleCheckSchemeEligibility = async (scheme) => {
+    if (!scheme?.id) return;
+    setActiveSchemeId(scheme.id);
+    const res = await evaluateSchemeEligibilityApi(scheme.id, eligibilityAnswers);
+    if (!res.ok) {
+      setNotice(res.message);
+      return;
+    }
+    setPanelState('eligibility_checklist');
+    setPanelPayload({
+      schemeId: scheme.id,
+      schemeName: res.evaluation.schemeName,
+      source: res.evaluation.source,
+      evaluation: res.evaluation,
+      criteria: res.evaluation.criteriaResults,
+    });
+  };
+
+  const handleEvaluateEligibility = async () => {
+    const schemeId = panelPayload?.schemeId || activeSchemeId;
+    if (!schemeId) return;
+    const res = await evaluateSchemeEligibilityApi(schemeId, eligibilityAnswers);
+    if (!res.ok) {
+      setNotice(res.message);
+      return;
+    }
+    setPanelPayload((p) => ({
+      ...p,
+      evaluation: res.evaluation,
+      criteria: res.evaluation.criteriaResults,
+    }));
+  };
+
   const handleCriterionChange = async (id, updated) => {
     const schemeId = panelPayload?.schemeId || activeSchemeId;
     if (!schemeId) return;
@@ -612,19 +702,31 @@ export default function AssistantPage() {
     session.state === VOICE_STATES.ASSISTANT_SPEAKING;
 
   return (
-    <div className="min-h-screen bg-cream-100 paper-grain text-ink flex flex-col">
+    <div className="min-h-screen bg-cream-100 text-ink flex flex-col">
       {/* Minimal Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-100/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-cream-200 bg-cream-100/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to="/" aria-label="SheWorks AI Home" className="rounded-xl focus:outline-none focus:ring-2 focus:ring-sage-400">
             <BrandMark size="sm" />
           </Link>
 
+          <nav aria-label="Business phases" className="hidden sm:flex items-center gap-1 rounded-full bg-cream-200/60 p-1">
+            <Link to="/start" className="rounded-full px-3.5 py-1 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink transition-colors">
+              Discover
+            </Link>
+            <Link to="/run" className="rounded-full px-3.5 py-1 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink transition-colors">
+              Manage
+            </Link>
+            <Link to="/grow" className="rounded-full px-3.5 py-1 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink transition-colors">
+              Grow
+            </Link>
+          </nav>
+
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleNewConversation}
-              className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft shadow-sm hover:bg-peach-50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-cream-50 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New conversation</span>
@@ -637,7 +739,7 @@ export default function AssistantPage() {
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
-                className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-xs font-semibold text-ink shadow-sm hover:bg-sage-50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-ink hover:bg-sage-50 transition-colors"
               >
                 {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
                 <span>Menu</span>
@@ -671,18 +773,22 @@ export default function AssistantPage() {
       </header>
 
       {/* Live Voice Hero + Dynamic Visual Workspace */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6">
-        <section className="relative overflow-hidden rounded-[2rem] border border-cream-300/90 bg-gradient-to-b from-cream-50 via-[#FCF8EF] to-[#F7F1E5] shadow-soft px-5 py-7 sm:px-8 sm:py-9 text-center">
-          <MugguCorner className="pointer-events-none absolute top-1 left-1 w-16 h-16 sm:w-24 sm:h-24 opacity-55" />
-          <MugguCorner flipX className="pointer-events-none absolute top-1 right-1 w-16 h-16 sm:w-24 sm:h-24 opacity-55" />
-
-          <div className="relative z-10 flex flex-col items-center">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+        <section className="rounded-3xl bg-white/95 shadow-sm px-5 py-8 sm:px-10 sm:py-12 text-center">
+          <div className="flex flex-col items-center">
             <BrandMark size="md" showTagline className="items-center" />
+
+            {/* Subtle non-linear phase links on mobile */}
+            <nav aria-label="Quick business phases" className="mt-4 flex sm:hidden items-center gap-2 text-xs font-semibold">
+              <Link to="/start" className="rounded-full bg-cream-100 px-3 py-1 text-ink-soft">Discover</Link>
+              <Link to="/run" className="rounded-full bg-cream-100 px-3 py-1 text-ink-soft">Manage</Link>
+              <Link to="/grow" className="rounded-full bg-cream-100 px-3 py-1 text-ink-soft">Grow</Link>
+            </nav>
 
             {/* Subtle Language Status Pill */}
             <div className="mt-4">
               {isManualOverride ? (
-                <span className="inline-flex items-center gap-2 rounded-full border border-peach-200 bg-peach-50 px-3.5 py-1 text-xs font-semibold text-peach-600">
+                <span className="inline-flex items-center gap-2 rounded-full bg-peach-50 px-3.5 py-1 text-xs font-semibold text-peach-600">
                   <Languages className="h-3.5 w-3.5" />
                   <span>{getLocaleLabel(languagePreference.overrideLocale)}</span>
                   <button type="button" onClick={setAutoMode} className="underline">
@@ -690,7 +796,7 @@ export default function AssistantPage() {
                   </button>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-200 bg-white/90 px-3.5 py-1 text-xs font-medium text-sage-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cream-100 px-3.5 py-1 text-xs font-medium text-sage-700">
                   <Languages className="h-3.5 w-3.5" />
                   <span>
                     {languageContext.activeLocale
@@ -760,6 +866,16 @@ export default function AssistantPage() {
                       <span>{t.interrupt}</span>
                     </button>
                   )}
+                  {session.state === VOICE_STATES.ERROR && (
+                    <button
+                      type="button"
+                      onClick={handleRetryVoice}
+                      className="btn-secondary py-2 px-4 text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{lastFailedAudio && sttRetryable ? t.retry : t.resumeVoice}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={endLiveSession}
@@ -776,7 +892,7 @@ export default function AssistantPage() {
                   onClick={() => executeChatTurn(lastFailedTurn)}
                   className="btn-secondary py-2 px-4 text-xs"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Retry
+                  <RotateCcw className="h-3.5 w-3.5" /> {t.retry}
                 </button>
               )}
             </div>
@@ -813,10 +929,23 @@ export default function AssistantPage() {
               </div>
             )}
 
+            {capabilities.checked && !capabilities.reachable && !notice && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-2xl bg-peach-50 px-4 py-2.5 text-left text-xs text-peach-600 max-w-lg"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  Backend server is not reachable at http://localhost:5000. Start it with{' '}
+                  <code>cd backend; npm run dev</code> to use voice AI and verified schemes.
+                </span>
+              </div>
+            )}
+
             {notice && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-2xl border border-peach-200 bg-peach-50 px-4 py-2.5 text-left text-xs text-peach-600 max-w-lg"
+                className="mt-4 flex items-start gap-2 rounded-2xl bg-peach-50 px-4 py-2.5 text-left text-xs text-peach-600 max-w-lg"
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{notice}</span>
@@ -854,6 +983,8 @@ export default function AssistantPage() {
           payload={panelPayload}
           activeLanguage={activeLanguage}
           onSelectScheme={handleSelectScheme}
+          onCheckSchemeEligibility={handleCheckSchemeEligibility}
+          onEvaluateEligibility={handleEvaluateEligibility}
           onBackToSchemes={() => setPanelState('empty')}
           onOpenEligibility={handleOpenEligibility}
           onOpenDocuments={handleOpenDocuments}

@@ -57,7 +57,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop navigation */}
-        <nav className="hidden lg:flex items-center gap-1 rounded-full bg-white/80 p-1.5 border border-cream-300/80 shadow-card">
+        <nav className="hidden lg:flex items-center gap-1 rounded-full bg-cream-200/55 p-1">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}

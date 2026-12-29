@@ -102,10 +102,42 @@ function evaluateSingleCriterion(criterion, answers = {}) {
     };
   }
 
+  if (criterion.inputType === 'number') {
+    const numVal = Number(rawValue);
+    if (!Number.isFinite(numVal)) {
+      return {
+        status: 'unknown',
+        providedValue: rawValue,
+        reason: 'Please enter a valid number for this criterion.',
+      };
+    }
+    if (typeof criterion.minValue === 'number' && numVal < criterion.minValue) {
+      return {
+        status: 'not_met',
+        providedValue: numVal,
+        reason: `Entered value (${numVal}) is below the published minimum (${criterion.minValue}).`,
+      };
+    }
+    if (typeof criterion.maxValue === 'number' && numVal > criterion.maxValue) {
+      return {
+        status: 'not_met',
+        providedValue: numVal,
+        reason: `Entered value (${numVal}) exceeds the published maximum (${criterion.maxValue}).`,
+      };
+    }
+    if (typeof criterion.minValue === 'number' || typeof criterion.maxValue === 'number') {
+      return {
+        status: 'met',
+        providedValue: numVal,
+        reason: 'Entered value falls within the published numeric range.',
+      };
+    }
+  }
+
   return {
     status: 'unknown',
     providedValue: rawValue,
-    reason: 'Needs direct official verification.',
+    reason: 'Value recorded. Needs direct official verification against scheme rules.',
   };
 }
 

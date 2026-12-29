@@ -46,34 +46,42 @@ export function BusinessGrowthPanel({ activeLanguage = 'en-IN' }) {
           <TrendingUp className="h-5 w-5 text-sage-600" />
           <h3 className="text-xl font-bold text-ink">{t.headings.growth}</h3>
         </div>
-        <Link
-          to="/grow"
-          className="inline-flex items-center gap-1 text-xs font-bold text-sage-700 hover:underline"
-        >
-          Open Grow <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            to="/run"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-sage-700"
+          >
+            Track in Manage
+          </Link>
+          <Link
+            to="/grow"
+            className="inline-flex items-center gap-1 text-xs font-bold text-sage-700 hover:underline"
+          >
+            Open Grow <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl bg-sage-50 border border-sage-200 p-3.5">
+        <div className="rounded-2xl bg-sage-50 p-4">
           <p className="text-[10px] font-bold uppercase text-sage-700">Total Sales</p>
           <p className="font-display text-xl font-bold text-ink mt-1">
             {formatCurrency(totals.totalSales)}
           </p>
         </div>
-        <div className="rounded-2xl bg-ochre-50 border border-ochre-200 p-3.5">
+        <div className="rounded-2xl bg-ochre-50 p-4">
           <p className="text-[10px] font-bold uppercase text-ochre-500">Money Received</p>
           <p className="font-display text-xl font-bold text-ink mt-1">
             {formatCurrency(totals.totalMoneyReceived)}
           </p>
         </div>
-        <div className="rounded-2xl bg-peach-50 border border-peach-200 p-3.5">
+        <div className="rounded-2xl bg-peach-50 p-4">
           <p className="text-[10px] font-bold uppercase text-peach-600">Expenses</p>
           <p className="font-display text-xl font-bold text-ink mt-1">
             {formatCurrency(totals.totalExpenses)}
           </p>
         </div>
-        <div className="rounded-2xl bg-cream-50 border border-cream-300 p-3.5">
+        <div className="rounded-2xl bg-cream-100 p-4">
           <p className="text-[10px] font-bold uppercase text-ink-muted">Est. Profit</p>
           <p className="font-display text-xl font-bold text-ink mt-1">
             {formatCurrency(totals.estimatedProfit)}
@@ -82,7 +90,7 @@ export function BusinessGrowthPanel({ activeLanguage = 'en-IN' }) {
       </div>
 
       {trendSeries.length >= 2 && (
-        <div className="h-[220px] w-full rounded-2xl border border-cream-200 bg-white p-3">
+        <div className="h-[220px] w-full rounded-2xl bg-cream-50/70 p-3">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={trendSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 4" stroke="#EAE0CE" vertical={false} />

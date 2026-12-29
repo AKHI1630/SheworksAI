@@ -90,6 +90,14 @@ export function createVoiceRouter(config) {
         });
       }
 
+      if (!config.providerKeysPresent?.sarvam) {
+        return res.status(503).json({
+          status: 'error',
+          code: 'SARVAM_NOT_CONFIGURED',
+          message: 'Speech recognition is not configured on this server.',
+        });
+      }
+
       // Default to "unknown" for automatic language detection — NEVER force Telugu
       const requestedLang = String(req.body?.languageCode || 'unknown').trim();
 
@@ -138,6 +146,14 @@ export function createVoiceRouter(config) {
         status: 'error',
         code: 'TEXT_TOO_LONG',
         message: 'Text payload is too long for voice synthesis.',
+      });
+    }
+
+    if (!config.providerKeysPresent?.sarvam) {
+      return res.status(503).json({
+        status: 'error',
+        code: 'SARVAM_NOT_CONFIGURED',
+        message: 'Text-to-speech is not configured on this server.',
       });
     }
 

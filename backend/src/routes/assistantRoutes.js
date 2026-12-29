@@ -42,11 +42,12 @@ export function detectSchemeSubIntent(message) {
     return 'documents';
   }
 
-  // Eligibility
+  // Eligibility (do NOT hijack broad loan/scheme discovery questions like "Can I get a loan?")
   if (
-    /\b(eligib|qualify|check my|missing|can i get|am i eligible|eligible for)\b|అర్హత|అర్హురాలినా|అర్హత ఉందా|పాత్రత|eligible\s*ah|arhatha|पात्रता|पात्र/.test(
+    /\b(eligib|qualify|check my|missing|am i eligible|eligible for)\b|అర్హత|అర్హురాలినా|అర్హత ఉందా|పాత్రత|eligible\s*ah|arhatha|पात्रता|पात्र/.test(
       lower
-    )
+    ) ||
+    (/\bcan i get\b/.test(lower) && !/\b(a loan|loans|any scheme|a scheme|schemes|funding|subsidy|help)\b/.test(lower))
   ) {
     return 'eligibility';
   }
@@ -244,15 +245,44 @@ export function createAssistantRouter(config) {
           }).filter((s) => s.verificationStatus === 'needs_review')
         : [];
 
+    // Resolve exact scheme name match vs ordinal vs active scheme vs multiple-scheme disambiguation
+    const lowerClean = cleanMessage.toLowerCase();
+    const exactSchemeMatch = verifiedMatches.find(
+      (s) =>
+        lowerClean.includes(s.id.toLowerCase()) ||
+        lowerClean.includes(s.officialName.toLowerCase()) ||
+        (s.id === 'pm-vishwakarma' && /vishwakarma|విశ్వకర్మ|विश्वकर्मा/.test(lowerClean)) ||
+        (s.id === 'pmmy-mudra' && /mudra|pmmy|ముద్ర|ముద్రా|मुद्रा/.test(lowerClean)) ||
+        (s.id === 'pm-svanidhi' && /svanidhi|స్వనిధి|स्वनिधि/.test(lowerClean))
+    );
+
+    const multipleCandidatesShown =
+      !activeScheme &&
+      !ordinalScheme &&
+      !exactSchemeMatch &&
+      lastSchemeIds.length > 1;
+
+    const needsSchemeSelection =
+      multipleCandidatesShown &&
+      schemeSubIntent &&
+      ['eligibility', 'documents', 'apply', 'details'].includes(schemeSubIntent);
+
     const primaryScheme =
       ordinalScheme ||
-      (verifiedMatches.length === 1
+      exactSchemeMatch ||
+      (needsSchemeSelection
+        ? null
+        : verifiedMatches.length === 1
         ? verifiedMatches[0]
         : (schemeSubIntent && ['documents', 'apply', 'eligibility', 'details'].includes(schemeSubIntent)) ||
           remainingInfoRequested ||
           documentUpdates.length > 0
         ? activeScheme || verifiedMatches[0] || getSchemeById(lastSchemeIds[0])
         : null);
+
+    const disambiguationSchemes = needsSchemeSelection
+      ? lastSchemeIds.map((id) => getSchemeById(id)).filter(Boolean)
+      : [];
 
     // Deterministic eligibility check (NEVER delegated to Gemini)
     let eligibilityEvaluation = null;
@@ -310,13 +340,24 @@ export function createAssistantRouter(config) {
           }
         : null,
       documentUpdatesApplied: documentUpdates.length > 0 ? documentUpdates : null,
+      needsSchemeSelection: needsSchemeSelection
+        ? disambiguationSchemes.map((s) => ({ id: s.id, officialName: s.officialName }))
+        : null,
       groundingRule:
-        'When verifiedSchemes is non-empty, summarize those verified schemes and explicitly mention their official links — NEVER say scheme links are unavailable! Distinguish clearly between loans, subsidies/grants, toolkit incentives, and training support. Never guarantee approval or money. Use deterministic eligibilityEvaluation as ground truth. If documentUpdatesApplied is non-empty, acknowledge ONLY those document items — NEVER assume any eligibility criterion (age, trade, loan history, government service) is met from owning a document. If startup budget is shared without a skill, ask what skill or business they prefer before suggesting schemes.',
+        'When needsSchemeSelection is non-null, ask the user clearly which of those listed schemes they want to check (do not assume one). When verifiedSchemes is non-empty, summarize those verified schemes and explicitly mention their official links — NEVER say scheme links are unavailable! Distinguish clearly between repayable loans, subsidies/grants, toolkit incentives, and training support. Never claim a loan is a grant. Never guarantee approval or money. Use deterministic eligibilityEvaluation as ground truth. If documentUpdatesApplied is non-empty, acknowledge ONLY those document items — NEVER assume any eligibility criterion (age, trade, loan history, government service) is met from owning a document. Support direct non-linear entry: answer what the user actually asked without forcing unrelated onboarding questions.',
     };
 
     const effectiveLangHint =
       manualOverride ||
       (detectedLanguage && detectedLanguage !== 'unknown' ? detectedLanguage : null);
+
+    if (!config.providerKeysPresent?.gemini) {
+      return res.status(503).json({
+        status: 'error',
+        code: 'GEMINI_NOT_CONFIGURED',
+        message: 'Assistant AI is not configured on this server.',
+      });
+    }
 
     // 2. Call Gemini to explain grounded facts naturally in the user's detected language
     const aiResult = await generateAssistantReply({
@@ -373,6 +414,14 @@ export function createAssistantRouter(config) {
             status: updatedMap.get(doc.id) || prev?.status || 'unclear',
           };
         }),
+      };
+    } else if (needsSchemeSelection && disambiguationSchemes.length > 0) {
+      panelType = 'scheme_results';
+      panelData = {
+        heading: 'Choose a Scheme to Check',
+        promptMessage:
+          'Multiple schemes were discussed. Select the scheme you want to check eligibility, documents, or application steps for.',
+        schemes: disambiguationSchemes.map(toSchemeCardPayload),
       };
     } else if ((schemeSubIntent === 'eligibility' || remainingInfoRequested) && primaryScheme && eligibilityEvaluation) {
       panelType = 'eligibility_checklist';
@@ -474,6 +523,7 @@ export function createAssistantRouter(config) {
           : lastSchemeIds,
       conversationHints: contextHints,
       documentUpdates,
+      needsSchemeSelection: Boolean(needsSchemeSelection),
       detectedLanguage: finalLanguage,
       languageProbability,
       memoryAuthenticated: Boolean(req.authUser),

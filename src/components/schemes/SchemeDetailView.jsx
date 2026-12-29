@@ -54,7 +54,7 @@ export function SchemeDetailView({
       <OfficialSourceMeta source={scheme.source} />
 
       {Array.isArray(scheme.benefits) && scheme.benefits.length > 0 && (
-        <div className="rounded-2xl border border-sage-200 bg-sage-50/70 p-4 space-y-2">
+        <div className="rounded-2xl bg-sage-50/80 p-4 space-y-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-sage-700">
             Published Benefits (Official Guidelines)
           </h4>
@@ -70,14 +70,14 @@ export function SchemeDetailView({
       )}
 
       {scheme.eligibilityOverview && (
-        <div className="rounded-2xl border border-cream-300 bg-cream-50/80 p-4 text-xs text-ink-soft">
+        <div className="rounded-2xl bg-cream-50 p-4 text-xs text-ink-soft">
           <p className="font-bold text-ink mb-1">Eligibility Overview</p>
           <p className="leading-relaxed">{scheme.eligibilityOverview}</p>
         </div>
       )}
 
       {Array.isArray(scheme.exclusions) && scheme.exclusions.length > 0 && (
-        <div className="rounded-2xl border border-peach-200 bg-peach-50/70 p-4 space-y-1.5">
+        <div className="rounded-2xl bg-peach-50/80 p-4 space-y-1.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-peach-600">
             Documented Exclusions
           </h4>

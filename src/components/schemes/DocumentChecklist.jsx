@@ -52,25 +52,25 @@ export function DocumentChecklist({
       <OfficialSourceMeta source={source} compact />
 
       {missingDocs.length > 0 && documents.length > 0 && (
-        <div className="rounded-2xl border border-peach-200 bg-peach-50/70 px-3.5 py-2.5 text-xs text-ink-soft">
+        <div className="rounded-2xl bg-peach-50/80 px-4 py-2.5 text-xs text-ink-soft">
           <strong className="text-peach-600">{t.missing}:</strong>{' '}
           {missingDocs.map((d) => d.name).join(', ')}
         </div>
       )}
 
       {documents.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-cream-400 bg-cream-50 p-4 text-xs text-ink-muted">
+        <p className="rounded-2xl bg-cream-50 p-4 text-xs text-ink-muted">
           No source-verified document list is loaded yet.
         </p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-cream-200">
           {documents.map((doc) => {
             const status = doc.status || 'unclear';
             const nextStatus = status === 'have' ? 'need' : 'have';
             return (
               <li
                 key={doc.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-cream-300 bg-white/95 p-4"
+                className="flex flex-wrap items-start justify-between gap-3 py-3.5"
               >
                 <div className="flex items-start gap-3 flex-1 min-w-0">
                   <button
@@ -117,6 +117,11 @@ export function DocumentChecklist({
           })}
         </ul>
       )}
+
+      <p className="rounded-2xl bg-cream-50 px-4 py-2.5 text-[11px] leading-relaxed text-ink-muted">
+        Document readiness is tracked separately from eligibility. Marking a document as
+        <strong> Have</strong> never automatically satisfies age, trade, or loan criteria.
+      </p>
     </div>
   );
 }

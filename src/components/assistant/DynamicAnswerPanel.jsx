@@ -31,6 +31,8 @@ export function DynamicAnswerPanel({
   payload = {},
   activeLanguage = 'en-IN',
   onSelectScheme,
+  onCheckSchemeEligibility,
+  onEvaluateEligibility,
   onBackToSchemes,
   onOpenEligibility,
   onOpenDocuments,
@@ -47,7 +49,7 @@ export function DynamicAnswerPanel({
       <section
         aria-label="Assistant answer panel"
         aria-live="polite"
-        className="rounded-3xl border border-dashed border-cream-300/90 bg-white/55 px-6 py-10 text-center"
+        className="rounded-3xl bg-white/60 px-6 py-10 text-center"
       >
         <p className="text-sm text-ink-muted font-telugu">{t.emptyWorkspace}</p>
       </section>
@@ -58,7 +60,7 @@ export function DynamicAnswerPanel({
     <section
       aria-label="Assistant answer panel"
       aria-live="polite"
-      className="cream-card p-5 sm:p-7 animate-fade-up"
+      className="rounded-3xl bg-white p-5 sm:p-8 shadow-sm animate-fade-up"
     >
       {/* DEMO DATA watermark when previewing layout states */}
       {payload.isDemo && (
@@ -136,21 +138,23 @@ export function DynamicAnswerPanel({
       )}
 
       {panelState === 'scheme_results' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div>
             <h3 className="text-xl font-bold text-ink font-telugu">
-              {t.headings.schemes}
+              {payload.heading || t.headings.schemes}
             </h3>
-            <p className="text-xs text-ink-muted">
-              Only source-grounded records relevant to your question appear here.
+            <p className="text-xs text-ink-muted mt-0.5">
+              {payload.promptMessage ||
+                'Only verified official records relevant to your question appear here. Loans, subsidies, and incentives are labelled separately.'}
             </p>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 md:grid-cols-2">
             {(payload.schemes || []).map((scheme) => (
               <SchemeCard
                 key={scheme.id}
                 scheme={scheme}
                 onSelect={onSelectScheme}
+                onCheckEligibility={onCheckSchemeEligibility}
               />
             ))}
           </div>
@@ -168,27 +172,38 @@ export function DynamicAnswerPanel({
       )}
 
       {panelState === 'eligibility_checklist' && (
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-xl font-bold text-ink font-telugu">
-              {payload.schemeName
-                ? `${t.headings.eligibility} — ${payload.schemeName}`
-                : t.headings.eligibility}
-            </h3>
-            <p className="text-xs text-ink-muted">
-              Review and edit every condition. Results are deterministic preliminary checks — never
-              official eligibility or guaranteed approval.
-            </p>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-xl font-bold text-ink font-telugu">
+                {payload.schemeName
+                  ? `${t.headings.eligibility} — ${payload.schemeName}`
+                  : t.headings.eligibility}
+              </h3>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Answer each published condition below. This self-check is deterministic — final
+                approval always belongs to the official authority.
+              </p>
+            </div>
+            {onEvaluateEligibility && (
+              <button
+                type="button"
+                onClick={onEvaluateEligibility}
+                className="btn-primary py-2 px-4 text-xs"
+              >
+                Evaluate Eligibility
+              </button>
+            )}
           </div>
 
           {payload.evaluation && (
             <div
-              className={`rounded-2xl border p-4 text-xs space-y-2 ${
+              className={`rounded-2xl p-4 sm:p-5 text-xs space-y-2.5 ${
                 payload.evaluation.overallStatus === 'potentially_eligible'
-                  ? 'border-sage-300 bg-sage-50/90 text-sage-700'
+                  ? 'bg-sage-50 text-sage-700'
                   : payload.evaluation.overallStatus === 'not_eligible'
-                  ? 'border-peach-300 bg-peach-50/90 text-peach-600'
-                  : 'border-ochre-300 bg-ochre-50/90 text-ink-soft'
+                  ? 'bg-peach-50 text-peach-600'
+                  : 'bg-ochre-50 text-ink-soft'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,18 +213,71 @@ export function DynamicAnswerPanel({
                 </p>
                 {payload.evaluation.counts && (
                   <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-sage-700">
+                    <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-sage-700">
                       {t.met}: {payload.evaluation.counts.met}
                     </span>
-                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-peach-600">
+                    <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-peach-600">
                       {t.notMet}: {payload.evaluation.counts.not_met}
                     </span>
-                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-ink-soft">
+                    <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-ink-soft">
                       {t.missing}: {payload.evaluation.counts.unknown}
                     </span>
                   </div>
                 )}
               </div>
+
+              {payload.evaluation.overallStatus === 'not_eligible' &&
+                (payload.criteria || []).some((c) => c.engineStatus === 'not_met') && (
+                  <div className="text-[11px] text-ink-soft">
+                    <strong>Not met:</strong>{' '}
+                    {(payload.criteria || [])
+                      .filter((c) => c.engineStatus === 'not_met')
+                      .map((c) => c.label)
+                      .join('; ')}
+                  </div>
+                )}
+
+              {payload.evaluation.overallStatus === 'insufficient_information' &&
+                (payload.evaluation.missingQuestions || []).length > 0 && (
+                  <div className="text-[11px] text-ink-soft">
+                    <strong>Still unanswered:</strong>{' '}
+                    {payload.evaluation.missingQuestions.map((q) => q.label).join('; ')}
+                  </div>
+                )}
+
+              {payload.evaluation.overallStatus === 'potentially_eligible' && (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {onOpenDocuments && (
+                    <button
+                      type="button"
+                      onClick={onOpenDocuments}
+                      className="text-xs font-bold text-sage-700 underline underline-offset-2"
+                    >
+                      Check required documents
+                    </button>
+                  )}
+                  {onOpenSteps && (
+                    <button
+                      type="button"
+                      onClick={onOpenSteps}
+                      className="text-xs font-bold text-sage-700 underline underline-offset-2"
+                    >
+                      View official application steps
+                    </button>
+                  )}
+                  {payload.source?.applicationUrl && (
+                    <a
+                      href={payload.source.applicationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-peach-600 underline underline-offset-2"
+                    >
+                      Open official portal
+                    </a>
+                  )}
+                </div>
+              )}
+
               {payload.evaluation.disclaimer && (
                 <p className="text-[11px] leading-relaxed text-ink-muted">
                   {payload.evaluation.disclaimer}
@@ -220,7 +288,7 @@ export function DynamicAnswerPanel({
 
           <OfficialSourceMeta source={payload.source} compact />
 
-          <div className="space-y-3">
+          <div>
             {(payload.criteria || []).map((criterion) => (
               <EligibilityCriterionItem
                 key={criterion.id}
@@ -230,10 +298,42 @@ export function DynamicAnswerPanel({
             ))}
           </div>
 
-          <p className="rounded-2xl bg-cream-50 border border-cream-200 px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 text-xs font-semibold">
+              {onOpenDocuments && (
+                <button
+                  type="button"
+                  onClick={onOpenDocuments}
+                  className="text-sage-700 hover:underline"
+                >
+                  Document Checklist
+                </button>
+              )}
+              {onOpenSteps && (
+                <button
+                  type="button"
+                  onClick={onOpenSteps}
+                  className="text-sage-700 hover:underline"
+                >
+                  Application Steps
+                </button>
+              )}
+            </div>
+            {onEvaluateEligibility && (
+              <button
+                type="button"
+                onClick={onEvaluateEligibility}
+                className="btn-secondary py-2 px-4 text-xs"
+              >
+                Re-evaluate Eligibility
+              </button>
+            )}
+          </div>
+
+          <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[11px] leading-relaxed text-ink-muted">
             <strong>Important:</strong> Business estimated profit, sales, and money received are
-            never assumed to equal household income or official annual turnover. Unknown items stay
-            unknown until you confirm them.
+            never assumed to equal household income or official annual turnover. Document readiness
+            is tracked separately from eligibility.
           </p>
         </div>
       )}

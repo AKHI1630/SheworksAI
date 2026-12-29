@@ -28,18 +28,18 @@ export function ApplicationSteps({ steps = [], source, isDemo = false }) {
       <OfficialSourceMeta source={source} compact />
 
       {steps.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-cream-400 bg-cream-50 p-4 text-xs text-ink-muted">
+        <p className="rounded-2xl bg-cream-50 p-4 text-xs text-ink-muted">
           No source-grounded application steps are loaded yet.
         </p>
       ) : (
-        <ol className="space-y-3">
+        <ol className="divide-y divide-cream-200">
           {steps.map((step, index) => {
             const channelCfg = step.channel ? CHANNEL_ICONS[step.channel] : null;
             const ChannelIcon = channelCfg?.icon;
             return (
               <li
                 key={step.id || index}
-                className="flex items-start gap-3.5 rounded-2xl border border-cream-300 bg-white/95 p-4"
+                className="flex items-start gap-3.5 py-4"
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sage-100 text-xs font-bold text-sage-700">
                   {index + 1}

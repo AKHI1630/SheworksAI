@@ -43,7 +43,7 @@ export function BusinessRecommendationsPanel({
       </div>
 
       {recommendations.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-cream-400 bg-cream-50 p-4 text-xs text-ink-muted">
+        <p className="rounded-2xl bg-cream-50 p-4 text-xs text-ink-muted">
           No matching starter categories found. Try mentioning pickles, tailoring, snacks, or visit
           the Start a Business page.
         </p>
@@ -52,10 +52,10 @@ export function BusinessRecommendationsPanel({
           {recommendations.map((cat) => (
             <article
               key={cat.id}
-              className="flex flex-col justify-between rounded-3xl border border-cream-300 bg-white/95 p-4 shadow-card"
+              className="flex flex-col justify-between rounded-3xl bg-cream-50 p-5"
             >
               <div>
-                <div className="flex h-28 items-center justify-center rounded-2xl bg-cream-50 p-2 mb-3">
+                <div className="flex h-28 items-center justify-center rounded-2xl bg-white/80 p-2 mb-3">
                   {CATEGORY_IMAGES[cat.id] && (
                     <img
                       src={CATEGORY_IMAGES[cat.id]}
@@ -68,7 +68,7 @@ export function BusinessRecommendationsPanel({
                 <p className="font-telugu text-[11px] font-medium text-peach-600">{cat.telugu}</p>
                 <p className="mt-2 text-xs leading-relaxed text-ink-muted">{cat.description}</p>
 
-                <div className="mt-3 space-y-1.5 rounded-xl bg-cream-50 border border-cream-200 p-3 text-[11px]">
+                <div className="mt-3 space-y-1.5 rounded-2xl bg-white/85 p-3 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-ink-muted">
                       <Wallet className="h-3 w-3" /> Indicative budget
@@ -105,13 +105,20 @@ export function BusinessRecommendationsPanel({
         </div>
       )}
 
-      <div className="flex items-start gap-2 rounded-2xl bg-cream-50 border border-cream-200 px-3.5 py-2.5 text-[11px] text-ink-muted">
-        <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-subtle" />
-        <span>
-          <strong>Assumptions & risks:</strong> Indicative ranges from curated SheWorks starter
-          categories only. Local raw-material prices, demand, and costs vary — profits are never
-          guaranteed. Verify costs locally before investing.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream-50 px-4 py-3 text-[11px] text-ink-muted">
+        <span className="inline-flex items-start gap-2">
+          <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-subtle" />
+          <span>
+            <strong>Assumptions & risks:</strong> Indicative ranges only. Local prices and demand
+            vary — profits are never guaranteed.
+          </span>
         </span>
+        <Link
+          to="/run"
+          className="inline-flex items-center gap-1 font-bold text-sage-700 hover:underline shrink-0"
+        >
+          Track daily sales in Manage <ArrowRight className="h-3 w-3" />
+        </Link>
       </div>
     </div>
   );

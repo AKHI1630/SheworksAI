@@ -1,9 +1,8 @@
 import React from 'react';
-import { MugguCorner } from './MugguDecor';
 
 /**
- * Shared warm-cream page header used consistently across Dashboard, Start,
- * Run, Grow, Reports, and Settings pages.
+ * Shared clean page header used consistently across Dashboard, Start,
+ * Run, Grow, Reports, and Settings pages (ornamental borders removed).
  */
 export function PageHeader({
   badge,
@@ -16,14 +15,8 @@ export function PageHeader({
   illustrationAlt = '',
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[2rem] border border-cream-300/90 bg-cream-50/95 paper-grain shadow-card px-6 py-8 sm:px-9 sm:py-10">
-      <MugguCorner className="pointer-events-none absolute -top-2 -left-2 w-24 h-24 opacity-60" />
-      <MugguCorner
-        flipX
-        className="pointer-events-none absolute -top-2 -right-2 w-24 h-24 opacity-60"
-      />
-
-      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <section className="relative overflow-hidden rounded-3xl bg-white/90 px-6 py-8 sm:px-9 sm:py-10 shadow-sm">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl">
           {badge && (
             <span className={`pill-badge ${badgeClass} mb-3`}>
