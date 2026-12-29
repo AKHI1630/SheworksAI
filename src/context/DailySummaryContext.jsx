@@ -3,6 +3,7 @@ import { INITIAL_DAILY_SUMMARIES } from '../data/mockData';
 import {
   calculateDailyTotals,
   createDailySummaryRecord,
+  formatFullDate,
   sortSummariesAscending,
   sortSummariesDescending,
   toDailyTrendSeries,
@@ -15,6 +16,10 @@ export function DailySummaryProvider({ children }) {
     sortSummariesAscending(INITIAL_DAILY_SUMMARIES)
   );
 
+  /**
+   * Enforce strictly one daily summary per date on BOTH add and edit.
+   * Returns { ok: boolean, error?: string, mode?: 'added' | 'updated' }.
+   */
   const addOrUpdateSummary = ({ id, date, totalSales, moneyReceived, totalExpenses, notes }) => {
     const normalized = createDailySummaryRecord({
       id,
@@ -25,26 +30,39 @@ export function DailySummaryProvider({ children }) {
       notes,
     });
 
-    setSummaries((prev) => {
-      // Editing an existing record by id
-      if (id) {
-        return sortSummariesAscending(
+    if (id) {
+      const conflict = summaries.find(
+        (item) => item.date === normalized.date && item.id !== id
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          error: `Another daily summary already exists for ${formatFullDate(
+            normalized.date
+          )}. Choose a different date or edit that record directly.`,
+        };
+      }
+
+      setSummaries((prev) =>
+        sortSummariesAscending(
           prev.map((item) => (item.id === id ? { ...normalized, id } : item))
-        );
-      }
+        )
+      );
+      return { ok: true, mode: 'updated' };
+    }
 
-      // If a record already exists for the same date, replace it cleanly
-      const existingByDate = prev.find((item) => item.date === normalized.date);
-      if (existingByDate) {
-        return sortSummariesAscending(
-          prev.map((item) =>
-            item.date === normalized.date ? { ...normalized, id: existingByDate.id } : item
-          )
-        );
-      }
+    const existingSameDate = summaries.find((item) => item.date === normalized.date);
+    if (existingSameDate) {
+      return {
+        ok: false,
+        error: `A daily summary already exists for ${formatFullDate(
+          normalized.date
+        )}. Only one summary is allowed per date — please edit the existing record instead.`,
+      };
+    }
 
-      return sortSummariesAscending([...prev, normalized]);
-    });
+    setSummaries((prev) => sortSummariesAscending([...prev, normalized]));
+    return { ok: true, mode: 'added' };
   };
 
   const value = useMemo(

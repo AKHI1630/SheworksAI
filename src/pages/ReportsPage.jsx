@@ -130,7 +130,9 @@ export default function ReportsPage() {
         <div className="cream-card p-6 sm:p-7 lg:col-span-5 flex flex-col justify-between">
           <div>
             <h2 className="text-xl font-bold text-ink">Sample Product Mix</h2>
-            <p className="text-xs text-ink-muted mb-6">Share of sample revenue by product line</p>
+            <p className="text-xs text-ink-muted mb-6">
+              Share of December sample sales (₹47,200) by product line
+            </p>
 
             <div className="space-y-5">
               {CATEGORY_SPLIT_DATA.map((cat) => (
@@ -196,6 +198,11 @@ export default function ReportsPage() {
                     <span className="font-bold text-sage-600">{rep.estimatedProfit}</span>
                   </div>
                 </div>
+                {rep.note && (
+                  <p className="mt-3 text-[11px] leading-snug text-ink-muted bg-cream-50 border border-cream-200 rounded-xl px-3 py-2">
+                    {rep.note}
+                  </p>
+                )}
               </div>
 
               <div className="mt-5 flex items-center justify-between text-xs">

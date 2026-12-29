@@ -20,6 +20,15 @@ export function normalizeAmount(value) {
   return Math.round(num * 100) / 100;
 }
 
+/** Current local calendar date in ISO YYYY-MM-DD format (no UTC shift). */
+export function getTodayLocalISO() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function createDailySummaryRecord({
   id,
   date,

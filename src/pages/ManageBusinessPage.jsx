@@ -19,22 +19,25 @@ import {
   formatCurrency,
   formatFullDate,
   getRecordEstimatedProfit,
+  getTodayLocalISO,
 } from '../utils/dailySummary';
 import womanTailoring from '../assets/woman-tailoring.png';
 
-const EMPTY_FORM = {
-  date: '2026-12-30',
-  totalSales: '',
-  moneyReceived: '',
-  totalExpenses: '',
-  notes: '',
-};
+function createEmptyForm() {
+  return {
+    date: getTodayLocalISO(),
+    totalSales: '',
+    moneyReceived: '',
+    totalExpenses: '',
+    notes: '',
+  };
+}
 
 export default function ManageBusinessPage() {
   const { historyDesc, totals, addOrUpdateSummary } = useDailySummaries();
 
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => createEmptyForm());
   const [notice, setNotice] = useState({ type: '', text: '' });
 
   const handleChange = (field) => (e) => {
@@ -60,7 +63,7 @@ export default function ManageBusinessPage() {
 
   const handleCancelEdit = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm(createEmptyForm());
     setNotice({ type: '', text: '' });
   };
 
@@ -94,9 +97,7 @@ export default function ManageBusinessPage() {
       return;
     }
 
-    const dateExists = !editingId && historyDesc.some((row) => row.date === form.date);
-
-    addOrUpdateSummary({
+    const result = addOrUpdateSummary({
       id: editingId,
       date: form.date,
       totalSales: salesVal,
@@ -105,17 +106,24 @@ export default function ManageBusinessPage() {
       notes: form.notes,
     });
 
+    if (!result.ok) {
+      setNotice({
+        type: 'error',
+        text: result.error,
+      });
+      return;
+    }
+
     setNotice({
       type: 'success',
-      text: editingId
-        ? `Updated daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`
-        : dateExists
-        ? `Replaced existing summary for ${formatFullDate(form.date)} (local Phase 1 state).`
-        : `Saved daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`,
+      text:
+        result.mode === 'updated'
+          ? `Updated daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`
+          : `Saved daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`,
     });
 
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm(createEmptyForm());
   };
 
   return (

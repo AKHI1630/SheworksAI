@@ -79,10 +79,20 @@ export const MONTHLY_TREND_DATA = [
   { week: 'Week 4', revenue: 13950, expenses: 5400 },
 ];
 
+// Derive December totals directly from MONTHLY_TREND_DATA so chart & summary match exactly.
+const DEC_TOTAL_SALES = MONTHLY_TREND_DATA.reduce((sum, w) => sum + w.revenue, 0); // 47,200
+const DEC_TOTAL_EXPENSES = MONTHLY_TREND_DATA.reduce((sum, w) => sum + w.expenses, 0); // 19,500
+const DEC_ESTIMATED_PROFIT = DEC_TOTAL_SALES - DEC_TOTAL_EXPENSES; // 27,700
+const DEC_WEEK4_RECEIVED = INITIAL_DAILY_SUMMARIES.reduce((sum, d) => sum + d.moneyReceived, 0); // 12,770
+
+const AVAKAYA_AMOUNT = Math.round(DEC_TOTAL_SALES * 0.48); // 22,656
+const GONGURA_AMOUNT = Math.round(DEC_TOTAL_SALES * 0.29); // 13,688
+const SNACKS_AMOUNT = DEC_TOTAL_SALES - AVAKAYA_AMOUNT - GONGURA_AMOUNT; // 10,856 (23%)
+
 export const CATEGORY_SPLIT_DATA = [
-  { name: 'Avakaya Pickles', share: 48, amount: 6700, color: '#C96B4B' },
-  { name: 'Gongura & Spice Mix', share: 29, amount: 4040, color: '#6E9B8F' },
-  { name: 'Festival Snack Boxes', share: 23, amount: 3210, color: '#D8A14A' },
+  { name: 'Avakaya Pickles', share: 48, amount: AVAKAYA_AMOUNT, color: '#C96B4B' },
+  { name: 'Gongura & Spice Mix', share: 29, amount: GONGURA_AMOUNT, color: '#6E9B8F' },
+  { name: 'Festival Snack Boxes', share: 23, amount: SNACKS_AMOUNT, color: '#D8A14A' },
 ];
 
 export const BUSINESS_CATEGORIES = [
@@ -165,12 +175,13 @@ export const REPORT_SUMMARIES = [
     id: 'dec-2026',
     period: 'December 2026',
     telugu: 'డిసెంబర్ 2026',
-    sales: '₹13,950',
-    received: '₹12,770',
-    expenses: '₹5,400',
-    estimatedProfit: '₹8,550',
-    daysLogged: 7,
+    sales: `₹${DEC_TOTAL_SALES.toLocaleString('en-IN')}`,
+    received: `₹${DEC_WEEK4_RECEIVED.toLocaleString('en-IN')} (Wk 4 sample)`,
+    expenses: `₹${DEC_TOTAL_EXPENSES.toLocaleString('en-IN')}`,
+    estimatedProfit: `₹${DEC_ESTIMATED_PROFIT.toLocaleString('en-IN')}`,
+    daysLogged: 28,
     status: 'Sample estimate',
+    note: 'Sales & expenses equal Weeks 1–4 above; money received reflects the 7 detailed Week 4 daily summaries.',
   },
   {
     id: 'nov-2026',
