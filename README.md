@@ -39,25 +39,78 @@ Many women running small home-based businesses (such as homemade pickles, tailor
 
 ## Installation & Local Development
 
+The frontend and backend run **independently**.
+
+### Frontend (React + Vite)
+
 ```powershell
-# 1. Navigate to the project directory
+# 1. Navigate to the project root
 cd sheworksAI
 
-# 2. Install dependencies
+# 2. Install frontend dependencies
 npm install
 
-# 3. Start the local development server
+# 3. Start the frontend dev server
 npm run dev
 ```
 
 Open `http://localhost:5173` in your browser.
 
-To create and preview a production build:
+To create and preview a frontend production build:
 
 ```powershell
 npm run build
 npm run preview
 ```
+
+### Backend Foundation (Node.js + Express)
+
+Sarvam AI and Gemini are **not connected yet** — this Milestone 3 foundation establishes the secure Express server, CORS policy, payload limits, error handling, and `GET /api/health` endpoint.
+
+```powershell
+# 1. Navigate to the backend directory
+cd sheworksAI\backend
+
+# 2. Install backend dependencies
+npm install
+
+# 3. Create your local environment file (never commit backend/.env)
+copy .env.example .env
+
+# 4. Start the backend server
+npm run dev
+# (or: npm start)
+```
+
+Verify the health endpoint:
+
+```powershell
+curl http://localhost:5000/api/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "service": "sheworks-ai-backend",
+  "environment": "development",
+  "timestamp": "...",
+  "integrations": {
+    "sarvam": "not_connected",
+    "gemini": "not_connected"
+  }
+}
+```
+
+### Environment Variables (`backend/.env`)
+
+- `PORT` — Backend port (default `5000`).
+- `NODE_ENV` — `development` or `production`.
+- `FRONTEND_ORIGIN` — Allowed CORS origin(s) (default `http://localhost:5173`; wildcard `*` is rejected).
+- `JSON_LIMIT` — Request body limit (default `1mb`).
+- `SARVAM_API_KEY` — Server-only placeholder for future Sarvam integration (never prefix with `VITE_`).
+- `GEMINI_API_KEY` — Server-only placeholder for future Gemini integration (never prefix with `VITE_`).
 
 ---
 

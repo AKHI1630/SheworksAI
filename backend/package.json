@@ -1,0 +1,22 @@
+{
+  "name": "sheworks-ai-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Secure Node.js + Express backend foundation for SheWorks AI",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  }
+}

@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Menu,
   X,
+  Mic,
   Home,
   LayoutDashboard,
   Sparkles,
@@ -10,8 +11,11 @@ import {
   TrendingUp,
   FileBarChart2,
   Settings,
+  LogIn,
+  User,
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
+import { useAuth } from '../context/AuthContext';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -24,6 +28,7 @@ export const NAV_ITEMS = [
 ];
 
 export default function Navbar() {
+  const { user, isGuest } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
@@ -56,7 +61,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop navigation */}
-        <nav className="hidden lg:flex items-center gap-1 rounded-full bg-white/80 p-1.5 border border-cream-300/80 shadow-card">
+        <nav className="hidden lg:flex items-center gap-1 rounded-full bg-cream-200/55 p-1">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
@@ -75,9 +80,27 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-3">
-          <Link to="/dashboard" className="btn-primary py-2.5 px-5 text-[13px]">
-            Get Started
+        <div className="hidden lg:flex items-center gap-2.5">
+          {user && !isGuest ? (
+            <Link
+              to="/settings"
+              className="inline-flex items-center gap-1.5 rounded-full bg-cream-200/70 px-3.5 py-2 text-xs font-semibold text-ink hover:bg-cream-200 transition-colors"
+            >
+              <User className="h-3.5 w-3.5 text-sage-700" />
+              <span>{user.full_name || user.email?.split('@')[0] || 'Account'}</span>
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-cream-200/60 hover:text-ink transition-colors"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Login</span>
+            </Link>
+          )}
+          <Link to="/assistant" className="btn-primary py-2.5 px-5 text-[13px]">
+            <Mic className="h-3.5 w-3.5" />
+            <span>Voice Assistant</span>
           </Link>
         </div>
 
@@ -118,10 +141,26 @@ export default function Navbar() {
               );
             })}
           </nav>
-          <div className="mt-4">
-            <Link to="/dashboard" className="btn-primary w-full justify-center">
-              Open Dashboard
+          <div className="mt-4 space-y-2">
+            <Link to="/assistant" className="btn-primary w-full justify-center">
+              <Mic className="h-4 w-4" />
+              <span>Voice Assistant</span>
             </Link>
+            {user && !isGuest ? (
+              <Link to="/settings" className="btn-secondary w-full justify-center">
+                <User className="h-4 w-4" />
+                <span>Account Settings</span>
+              </Link>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Link to="/login" className="btn-secondary justify-center py-2.5 text-xs">
+                  Login
+                </Link>
+                <Link to="/signup" className="btn-secondary justify-center py-2.5 text-xs">
+                  Sign Up
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

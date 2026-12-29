@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { AudioWave, VoiceArcs } from '../components/AudioWave';
-import { MugguCorner, MugguDivider, MugguSideOrnament } from '../components/MugguDecor';
 import heroEntrepreneur from '../assets/hero-entrepreneur.png';
 import womanTailoring from '../assets/woman-tailoring.png';
 import womanSnacks from '../assets/woman-snacks.png';
@@ -146,24 +145,7 @@ export default function LandingPage() {
           HERO — Faithfully adapted from the attached reference illustration
          ================================================================= */}
       <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] border border-cream-300/90 bg-gradient-to-b from-cream-50 via-[#FCF8EF] to-[#F7F1E5] shadow-soft paper-grain">
-          {/* Traditional Andhra muggu corner & border ornaments matching reference */}
-          <MugguCorner className="pointer-events-none absolute top-2 left-2 w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32" />
-          <MugguCorner
-            flipX
-            className="pointer-events-none absolute top-2 right-2 w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32"
-          />
-          <MugguCorner
-            flipY
-            className="pointer-events-none absolute bottom-2 left-2 w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 opacity-75"
-          />
-          <MugguCorner
-            flipX
-            flipY
-            className="pointer-events-none absolute bottom-2 right-2 w-20 h-20 sm:w-28 sm:h-28 lg:w-32 lg:h-32 opacity-75"
-          />
-          <MugguSideOrnament className="pointer-events-none hidden md:block absolute left-3 top-1/2 -translate-y-1/2 w-7 h-24 opacity-60" />
-          <MugguSideOrnament className="pointer-events-none hidden md:block absolute right-3 top-1/2 -translate-y-1/2 w-7 h-24 opacity-60" />
+        <div className="relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] bg-gradient-to-b from-cream-50 via-[#FCF8EF] to-[#F7F1E5] shadow-sm">
 
           {/* Soft ambient warm glow behind center entrepreneur */}
           <div
@@ -196,7 +178,7 @@ export default function LandingPage() {
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3.5">
-                  <Link to="/dashboard" className="btn-primary px-7 py-3.5 text-[15px]">
+                  <Link to="/assistant" className="btn-primary px-7 py-3.5 text-[15px]">
                     <span>Get Started</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -323,11 +305,6 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-
-            {/* Bottom center delicate muggu ornament matching reference */}
-            <div className="mt-4 flex justify-center">
-              <MugguDivider className="w-36 sm:w-44 h-auto opacity-80" />
-            </div>
           </div>
         </div>
       </section>
@@ -404,13 +381,7 @@ export default function LandingPage() {
           HOW IT WORKS
          ================================================================= */}
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-[2.25rem] border border-cream-300/90 bg-cream-50/95 paper-grain px-6 py-12 sm:px-10 sm:py-16 shadow-card">
-          <MugguCorner className="pointer-events-none absolute top-0 left-0 w-24 h-24 opacity-50" />
-          <MugguCorner
-            flipX
-            className="pointer-events-none absolute top-0 right-0 w-24 h-24 opacity-50"
-          />
-
+        <div className="relative overflow-hidden rounded-3xl bg-white/90 px-6 py-12 sm:px-10 sm:py-16 shadow-sm">
           <div className="relative z-10 mx-auto max-w-2xl text-center">
             <span className="pill-badge bg-peach-100 text-peach-600">
               How It Works
@@ -525,13 +496,13 @@ export default function LandingPage() {
                 Ready to explore the SheWorks AI workspace?
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-sage-100 sm:text-base">
-                Browse the interactive Phase 1 prototype with sample sales statistics, business
-                starter categories, daily tracking previews, and language settings.
+                Explore your guest-first workspace with verified government schemes, daily sales
+                tracking, multilingual voice assistance, and language settings.
               </p>
             </div>
             <div className="flex flex-wrap gap-3.5 shrink-0">
               <Link
-                to="/dashboard"
+                to="/assistant"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-cream-50 px-7 py-3.5 text-sm font-bold text-ink shadow-soft transition-all hover:bg-white hover:-translate-y-0.5"
               >
                 <span>Get Started</span>

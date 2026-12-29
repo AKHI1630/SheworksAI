@@ -11,7 +11,10 @@ import {
   Mic,
   CheckCircle2,
   Calendar,
+  AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
 import { StatCard } from '../components/StatCard';
 import { useDailySummaries } from '../context/DailySummaryContext';
@@ -34,9 +37,11 @@ function createEmptyForm() {
 }
 
 export default function ManageBusinessPage() {
-  const { historyDesc, totals, addOrUpdateSummary } = useDailySummaries();
+  const { historyDesc, totals, storageMode, syncError, addOrUpdateSummary, retryConnection } =
+    useDailySummaries();
 
   const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(() => createEmptyForm());
   const [notice, setNotice] = useState({ type: '', text: '' });
 
@@ -67,7 +72,7 @@ export default function ManageBusinessPage() {
     setNotice({ type: '', text: '' });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!form.date) {
@@ -97,92 +102,116 @@ export default function ManageBusinessPage() {
       return;
     }
 
-    const result = addOrUpdateSummary({
-      id: editingId,
-      date: form.date,
-      totalSales: salesVal,
-      moneyReceived: receivedVal,
-      totalExpenses: expenseVal,
-      notes: form.notes,
-    });
-
-    if (!result.ok) {
-      setNotice({
-        type: 'error',
-        text: result.error,
+    setSaving(true);
+    try {
+      const result = await addOrUpdateSummary({
+        id: editingId,
+        date: form.date,
+        totalSales: salesVal,
+        moneyReceived: receivedVal,
+        totalExpenses: expenseVal,
+        notes: form.notes,
       });
-      return;
+
+      if (!result.ok) {
+        // Keep form input intact on failure so nothing is lost
+        setNotice({ type: 'error', text: result.error });
+        return;
+      }
+
+      setNotice({
+        type: 'success',
+        text:
+          result.mode === 'updated'
+            ? `Updated daily summary for ${formatFullDate(form.date)} in your guest database session.`
+            : `Saved daily summary for ${formatFullDate(form.date)} in your guest database session.`,
+      });
+
+      setEditingId(null);
+      setForm(createEmptyForm());
+    } finally {
+      setSaving(false);
     }
-
-    setNotice({
-      type: 'success',
-      text:
-        result.mode === 'updated'
-          ? `Updated daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`
-          : `Saved daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`,
-    });
-
-    setEditingId(null);
-    setForm(createEmptyForm());
   };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       <PageHeader
-        badge="RUN • నడపండి"
+        badge="MANAGE • నడపండి"
         badgeClass="bg-sage-100 text-sage-700"
         title="Manage Daily Business"
         telugu="రోజువారీ మొత్తం అమ్మకాలు, వచ్చిన డబ్బు మరియు ఖర్చులు"
-        description="Log one calm summary per day instead of individual customer transactions. Money received is tracked separately from total sales so you always see the full picture."
+        description="Log one confirmed summary per day. Money received is tracked separately from total sales and estimated profit."
         illustration={womanTailoring}
         illustrationAlt="Indian woman tailor working on a vintage sewing machine"
       />
 
-      {/* Financial Summary Totals (Derived from daily summaries) */}
-      <section className="space-y-2.5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Total Sales"
-            telugu="మొత్తం అమ్మకాలు"
-            value={formatCurrency(totals.totalSales)}
-            note={`Sum across ${totals.daysCount} daily records`}
-            badge="Sample data"
-            icon={IndianRupee}
-            tone="sage"
-          />
-          <StatCard
-            label="Money Received"
-            telugu="వచ్చిన మొత్తం"
-            value={formatCurrency(totals.totalMoneyReceived)}
-            note="Recorded separately from sales"
-            badge="Sample total"
-            icon={Wallet}
-            tone="ochre"
-          />
-          <StatCard
-            label="Total Expenses"
-            telugu="మొత్తం ఖర్చులు"
-            value={formatCurrency(totals.totalExpenses)}
-            note="Sum of daily expenses"
-            badge="Sample data"
-            icon={ShoppingBag}
-            tone="peach"
-          />
-          <StatCard
-            label="Estimated Profit"
-            telugu="అంచనా లాభం"
-            value={formatCurrency(totals.estimatedProfit)}
-            note="Total sales minus total expenses"
-            badge="Estimated"
-            icon={TrendingUp}
-            tone="slateb"
-          />
+      {storageMode === 'error' && syncError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-peach-50 px-5 py-4 text-xs text-peach-600"
+        >
+          <span className="inline-flex items-start gap-2.5">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{syncError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={retryConnection}
+            className="inline-flex items-center gap-1 font-bold underline shrink-0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Retry
+          </button>
         </div>
-        <p className="text-xs text-ink-muted px-1">
-          Note: All totals shown here are calculated from sample / locally entered Phase 1 daily
-          summaries. Estimated profit is calculated strictly as <strong>Total Sales − Total Expenses</strong>.
-        </p>
-      </section>
+      )}
+
+      {/* Financial Summary Totals (Only when real records exist) */}
+      {totals.daysCount > 0 && (
+        <section className="space-y-2.5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Total Sales"
+              telugu="మొత్తం అమ్మకాలు"
+              value={formatCurrency(totals.totalSales)}
+              note={`Sum across ${totals.daysCount} saved ${totals.daysCount === 1 ? 'day' : 'days'}`}
+              badge="Recorded"
+              icon={IndianRupee}
+              tone="sage"
+            />
+            <StatCard
+              label="Money Received"
+              telugu="వచ్చిన మొత్తం"
+              value={formatCurrency(totals.totalMoneyReceived)}
+              note="Recorded separately from sales"
+              badge="Recorded"
+              icon={Wallet}
+              tone="ochre"
+            />
+            <StatCard
+              label="Total Expenses"
+              telugu="మొత్తం ఖర్చులు"
+              value={formatCurrency(totals.totalExpenses)}
+              note="Sum of daily expenses"
+              badge="Recorded"
+              icon={ShoppingBag}
+              tone="peach"
+            />
+            <StatCard
+              label="Estimated Profit"
+              telugu="అంచనా లాభం"
+              value={formatCurrency(totals.estimatedProfit)}
+              note="Total sales minus expenses"
+              badge="Estimated"
+              icon={TrendingUp}
+              tone="slateb"
+            />
+          </div>
+          <p className="text-xs text-ink-muted px-1">
+            Estimated profit is calculated strictly as{' '}
+            <strong>Total Sales − Total Expenses</strong>.
+          </p>
+        </section>
+      )}
 
       <section className="grid gap-6 lg:grid-cols-12 items-start">
         {/* Daily Summary Form */}
@@ -196,16 +225,14 @@ export default function ManageBusinessPage() {
             </h2>
             <span
               className={`pill-badge ${
-                editingId
-                  ? 'bg-ochre-100 text-ochre-500'
-                  : 'bg-peach-100 text-peach-600'
+                editingId ? 'bg-ochre-100 text-ochre-500' : 'bg-peach-100 text-peach-600'
               }`}
             >
               {editingId ? 'Editing Day' : 'One Entry / Day'}
             </span>
           </div>
           <p className="text-xs text-ink-muted mb-5">
-            Enter the day&apos;s combined totals. No need to record separate customer entries.
+            Enter the day&apos;s combined totals and confirm to save.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -243,7 +270,7 @@ export default function ManageBusinessPage() {
                   step="1"
                   value={form.totalSales}
                   onChange={handleChange('totalSales')}
-                  placeholder="2000"
+                  placeholder="Enter amount"
                   className="w-full rounded-2xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-sm text-ink placeholder:text-ink-subtle focus:border-sage-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-200"
                 />
               </div>
@@ -262,7 +289,7 @@ export default function ManageBusinessPage() {
                   step="1"
                   value={form.moneyReceived}
                   onChange={handleChange('moneyReceived')}
-                  placeholder="1850"
+                  placeholder="Enter amount"
                   className="w-full rounded-2xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-sm text-ink placeholder:text-ink-subtle focus:border-sage-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-200"
                 />
               </div>
@@ -282,7 +309,7 @@ export default function ManageBusinessPage() {
                 step="1"
                 value={form.totalExpenses}
                 onChange={handleChange('totalExpenses')}
-                placeholder="700"
+                placeholder="Enter amount"
                 className="w-full rounded-2xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-sm text-ink placeholder:text-ink-subtle focus:border-sage-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-200"
               />
             </div>
@@ -299,22 +326,26 @@ export default function ManageBusinessPage() {
                 rows={2}
                 value={form.notes}
                 onChange={handleChange('notes')}
-                placeholder="e.g., Restocked glass jars; strong afternoon sales"
+                placeholder="Optional note for this day"
                 className="w-full rounded-2xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-sm text-ink placeholder:text-ink-subtle focus:border-sage-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-200 resize-none"
               />
             </div>
 
             <div className="flex flex-wrap gap-2.5">
-              <button type="submit" className="btn-primary flex-1 justify-center py-3">
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary flex-1 justify-center py-3 disabled:opacity-50"
+              >
                 {editingId ? (
                   <>
                     <CheckCircle2 className="h-4 w-4" />
-                    <span>Save Changes</span>
+                    <span>{saving ? 'Saving...' : 'Save Changes'}</span>
                   </>
                 ) : (
                   <>
                     <PlusCircle className="h-4 w-4" />
-                    <span>Save Daily Summary</span>
+                    <span>{saving ? 'Saving...' : 'Confirm & Save'}</span>
                   </>
                 )}
               </button>
@@ -330,22 +361,26 @@ export default function ManageBusinessPage() {
               )}
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-2xl border border-dashed border-cream-400 bg-cream-50 p-3.5 text-xs text-ink-muted">
+            <Link
+              to="/assistant"
+              className="flex items-start gap-2.5 rounded-2xl bg-cream-50 p-3.5 text-xs text-ink-muted hover:bg-cream-100 transition-colors"
+            >
               <Mic className="h-4 w-4 shrink-0 text-sage-600 mt-0.5" />
               <p>
-                <strong>Voice Input Placeholder:</strong> In a future phase, speaking your daily
-                totals in Telugu will pre-fill these exact fields.
+                Prefer speaking? Open the <strong>Voice Assistant</strong> to dictate your daily
+                totals in Telugu, English, or Hindi.
               </p>
-            </div>
+            </Link>
 
             {notice.text && (
               <div
-                className={`flex items-start gap-2 rounded-2xl border p-3 text-xs animate-fade-up ${
+                role="alert"
+                className={`flex items-start gap-2 rounded-2xl p-3 text-xs animate-fade-up ${
                   notice.type === 'error'
-                    ? 'bg-peach-50 border-peach-300 text-peach-600'
+                    ? 'bg-peach-50 text-peach-600'
                     : notice.type === 'info'
-                    ? 'bg-ochre-50 border-ochre-200 text-ochre-500'
-                    : 'bg-sage-50 border-sage-200 text-sage-700'
+                    ? 'bg-ochre-50 text-ochre-500'
+                    : 'bg-sage-50 text-sage-700'
                 }`}
               >
                 {notice.type === 'success' ? (
@@ -365,90 +400,94 @@ export default function ManageBusinessPage() {
             <div>
               <h2 className="text-xl font-bold text-ink">Daily Summary History</h2>
               <p className="text-xs text-ink-muted">
-                {totals.daysCount} daily records • Click edit to update any day&apos;s figures
+                {totals.daysCount} saved {totals.daysCount === 1 ? 'record' : 'records'}
               </p>
             </div>
-            <span className="pill-badge bg-cream-200 text-ink-soft">
-              AI-Ready Chronological Data
-            </span>
+            {storageMode === 'persistent' && (
+              <span className="pill-badge bg-sage-100 text-sage-700">
+                Supabase Guest Session
+              </span>
+            )}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm min-w-[600px]">
-              <thead>
-                <tr className="border-b border-cream-300 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  <th className="pb-3 pr-3">Date &amp; Notes</th>
-                  <th className="pb-3 px-2 text-right">Sales</th>
-                  <th className="pb-3 px-2 text-right">Received</th>
-                  <th className="pb-3 px-2 text-right">Expenses</th>
-                  <th className="pb-3 px-2 text-right">Est. Profit</th>
-                  <th className="pb-3 pl-2 text-right">Edit</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-cream-200">
-                {historyDesc.map((row) => {
-                  const estProfit = getRecordEstimatedProfit(row);
-                  const isEditing = editingId === row.id;
-                  return (
-                    <tr
-                      key={row.id}
-                      className={`transition-colors ${
-                        isEditing ? 'bg-ochre-50/70' : 'hover:bg-cream-50/70'
-                      }`}
-                    >
-                      <td className="py-3.5 pr-3 align-top">
-                        <p className="font-semibold text-ink whitespace-nowrap">
-                          {formatFullDate(row.date)}
-                        </p>
-                        {row.notes ? (
-                          <p className="mt-0.5 text-[11px] leading-snug text-ink-muted max-w-[200px]">
-                            {row.notes}
-                          </p>
-                        ) : (
-                          <p className="mt-0.5 text-[11px] italic text-ink-subtle">No notes</p>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-2 text-right font-semibold text-sage-600 whitespace-nowrap align-top">
-                        {formatCurrency(row.totalSales)}
-                      </td>
-                      <td className="py-3.5 px-2 text-right font-semibold text-ochre-500 whitespace-nowrap align-top">
-                        {formatCurrency(row.moneyReceived)}
-                      </td>
-                      <td className="py-3.5 px-2 text-right font-semibold text-peach-600 whitespace-nowrap align-top">
-                        {formatCurrency(row.totalExpenses)}
-                      </td>
-                      <td
-                        className={`py-3.5 px-2 text-right font-bold whitespace-nowrap align-top ${
-                          estProfit >= 0 ? 'text-ink' : 'text-peach-600'
+          {historyDesc.length === 0 ? (
+            <div className="rounded-2xl bg-cream-50 px-6 py-12 text-center space-y-2">
+              <p className="text-sm font-semibold text-ink">No daily summaries saved yet</p>
+              <p className="text-xs text-ink-muted">
+                Save your first day&apos;s totals using the form. Saved records persist across page
+                refreshes in your private guest database session.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm min-w-[600px]">
+                <thead>
+                  <tr className="border-b border-cream-200 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    <th className="pb-3 pr-3">Date &amp; Notes</th>
+                    <th className="pb-3 px-2 text-right">Sales</th>
+                    <th className="pb-3 px-2 text-right">Received</th>
+                    <th className="pb-3 px-2 text-right">Expenses</th>
+                    <th className="pb-3 px-2 text-right">Est. Profit</th>
+                    <th className="pb-3 pl-2 text-right">Edit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-cream-200">
+                  {historyDesc.map((row) => {
+                    const estProfit = getRecordEstimatedProfit(row);
+                    const isEditing = editingId === row.id;
+                    return (
+                      <tr
+                        key={row.id}
+                        className={`transition-colors ${
+                          isEditing ? 'bg-ochre-50/70' : 'hover:bg-cream-50/70'
                         }`}
                       >
-                        {formatCurrency(estProfit)}
-                      </td>
-                      <td className="py-3.5 pl-2 text-right align-top">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(row)}
-                          className="inline-flex items-center gap-1 rounded-full border border-cream-300 bg-white px-3 py-1 text-xs font-semibold text-ink-soft hover:border-sage-400 hover:text-sage-700 transition-colors"
-                          aria-label={`Edit summary for ${formatFullDate(row.date)}`}
+                        <td className="py-3.5 pr-3 align-top">
+                          <p className="font-semibold text-ink whitespace-nowrap">
+                            {formatFullDate(row.date)}
+                          </p>
+                          {row.notes ? (
+                            <p className="mt-0.5 text-[11px] leading-snug text-ink-muted max-w-[200px]">
+                              {row.notes}
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-[11px] italic text-ink-subtle">No notes</p>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-2 text-right font-semibold text-sage-600 whitespace-nowrap align-top">
+                          {formatCurrency(row.totalSales)}
+                        </td>
+                        <td className="py-3.5 px-2 text-right font-semibold text-ochre-500 whitespace-nowrap align-top">
+                          {formatCurrency(row.moneyReceived)}
+                        </td>
+                        <td className="py-3.5 px-2 text-right font-semibold text-peach-600 whitespace-nowrap align-top">
+                          {formatCurrency(row.totalExpenses)}
+                        </td>
+                        <td
+                          className={`py-3.5 px-2 text-right font-bold whitespace-nowrap align-top ${
+                            estProfit >= 0 ? 'text-ink' : 'text-peach-600'
+                          }`}
                         >
-                          <Pencil className="h-3 w-3" />
-                          <span>Edit</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-5 flex items-start gap-2 text-xs text-ink-muted bg-cream-50 rounded-2xl p-3.5 border border-cream-200">
-            <Info className="h-4 w-4 shrink-0 text-ink-subtle mt-0.5" />
-            <span>
-              Changes update the Dashboard totals and trend chart immediately using local React
-              state. Refreshing the page restores the sample Phase 1 dataset.
-            </span>
-          </div>
+                          {formatCurrency(estProfit)}
+                        </td>
+                        <td className="py-3.5 pl-2 text-right align-top">
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(row)}
+                            className="inline-flex items-center gap-1 rounded-full bg-cream-100 px-3 py-1 text-xs font-semibold text-ink-soft hover:bg-sage-100 hover:text-sage-700 transition-colors"
+                            aria-label={`Edit summary for ${formatFullDate(row.date)}`}
+                          >
+                            <Pencil className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
     </div>
