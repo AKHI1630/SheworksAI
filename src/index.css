@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #faf6ee;
+    color: #172b3a;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, sans-serif;
+  }
+
+  body {
+    background-color: #faf6ee;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(232, 168, 133, 0.08), transparent 34%),
+      radial-gradient(circle at 88% 12%, rgba(110, 155, 143, 0.08), transparent 36%),
+      radial-gradient(circle at 50% 100%, rgba(216, 161, 74, 0.06), transparent 40%);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  .cream-card {
+    @apply bg-white/95 border border-cream-300/90 rounded-3xl shadow-card transition-all duration-300;
+  }
+
+  .cream-card-hover {
+    @apply cream-card hover:shadow-lift hover:-translate-y-0.5 hover:border-peach-200;
+  }
+
+  .ivory-panel {
+    @apply bg-cream-50/90 border border-cream-300/80 rounded-3xl;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-sage-600 px-6 py-3 text-sm font-semibold text-white shadow-soft transition-all duration-200 hover:bg-sage-700 hover:shadow-lift hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-sage-400 focus:ring-offset-2 focus:ring-offset-cream-100;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-white border border-cream-300 px-6 py-3 text-sm font-semibold text-ink shadow-card transition-all duration-200 hover:border-peach-300 hover:bg-peach-50 hover:text-peach-600 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-peach-300 focus:ring-offset-2 focus:ring-offset-cream-100;
+  }
+
+  .btn-peach {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-peach-500 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition-all duration-200 hover:bg-peach-600 hover:-translate-y-0.5 active:translate-y-0;
+  }
+
+  .pill-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold tracking-wide;
+  }
+}
+
+/* Blend white-background editorial illustrations cleanly onto warm cream/ivory surfaces */
+.illustration-blend {
+  mix-blend-mode: multiply;
+  filter: contrast(1.02) saturate(1.02);
+}
+
+/* Subtle paper grain overlay matching the reference poster feel */
+.paper-grain {
+  background-image: radial-gradient(rgba(169, 134, 102, 0.065) 0.75px, transparent 0.75px);
+  background-size: 20px 20px;
+}
+
+/* Staggered entrance utilities */
+.stagger-1 {
+  animation-delay: 80ms;
+}
+.stagger-2 {
+  animation-delay: 180ms;
+}
+.stagger-3 {
+  animation-delay: 280ms;
+}
+.stagger-4 {
+  animation-delay: 380ms;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f4ede0;
+}
+::-webkit-scrollbar-thumb {
+  background: #d5c5ae;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bfa98b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
