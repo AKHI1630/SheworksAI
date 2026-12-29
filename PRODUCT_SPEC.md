@@ -208,3 +208,95 @@ The MVP is credible when a user can:
 - Use a clear text fallback if voice or AI services are unavailable.
 
 **Positioning:** SheWorks AI is a Telugu-first Voice AI livelihood platform that helps rural women discover business opportunities, navigate verified government support, manage daily operations and make informed growth decisions through one connected business companion.
+
+
+## 12. Voice-first screen and dynamic answer panel
+
+The primary Voice Assistant screen must be clean and calm. The voice agent is the visual focus. The lower content area starts empty and should not display preloaded scheme cards, checklists, reports or unrelated dashboard widgets.
+
+### Initial state
+- Show the SheWorks AI identity, language control and prominent voice interaction.
+- Provide clear listening, transcribing, thinking, speaking, permission-denied and error states.
+- Keep a reserved lower information panel in an empty state with a short invitation such as “Ask about schemes, eligibility, documents or application steps.”
+- Do not render example or placeholder scheme results as if they were live data.
+
+### Dynamic panel states
+Render only the content relevant to the current user request. The panel may transition between:
+1. Empty / awaiting a question.
+2. Scheme results.
+3. Scheme details and official source.
+4. Eligibility assessment.
+5. Required-document checklist.
+6. Application steps and official destination.
+7. Office/service-channel guidance.
+8. Saved reminder / next steps.
+9. Loading, no-results, stale-source and error states.
+
+The panel should update in response to the conversation without navigating the user away from the voice assistant. Preserve relevant context when the user asks a follow-up question. Avoid showing multiple unrelated panels at once.
+
+### Scheme results
+Each scheme card should display only fields present in a verified record:
+- Scheme name and department/agency.
+- Short purpose / support description.
+- Geographic and applicant scope.
+- Published eligibility summary.
+- Official source link.
+- Last-verified date.
+- Action to inspect eligibility or documents.
+
+Never create a plausible-looking scheme card from model knowledge alone. If no verified matching record exists, say that no verified match is currently available and offer the relevant official portal/service route.
+
+### Eligibility assessment and automatic prefill
+When a user asks whether she may be eligible:
+- Resolve the exact scheme and load its structured, published criteria.
+- Build a checklist/questionnaire from those criteria, not from a generic template.
+- Prefill only facts already present in the user's consented Business Growth Memory and clearly show their provenance (for example: “From your saved profile”, “From your confirmed business record”, or “You told me today”).
+- Mark each criterion as **matches**, **does not match**, or **unknown / needs confirmation**. Unknown is not the same as false.
+- Let the user review, edit and confirm every prefilled answer. Provide accessible checkboxes or other suitable controls for criteria that are genuinely yes/no; use appropriate inputs for dates, amounts, categories or documents.
+- Ask for missing details conversationally by voice and reflect answers in the panel.
+- Explain each comparison against the exact published criterion and cite/link the official source.
+- Return a cautious result such as “The details you confirmed appear to meet these published conditions”, “One or more conditions may not be met”, or “There is not enough information yet”. Never state that the user is officially eligible or that approval is guaranteed.
+- Show remaining unknowns and possible mismatches separately from required documents.
+
+Important data semantics:
+- Do not assume business profit equals household income, taxable income, annual turnover, net worth or any official income-certificate value.
+- Do not infer age, caste/category, disability, landholding, residence duration, bank status or identity-document possession from unrelated data.
+- Financial values may be reused only if the official criterion asks for a matching financial measure and the recorded period/definition is compatible. Explain the source and period, and ask the user to confirm.
+- Never silently convert monthly figures to annual figures or sales to income. Perform explicit, labelled conversions only when the official rule supports them.
+- User-entered or calculated values are self-reported/derived, not government-verified.
+
+### Document checklist
+- Build the checklist from the selected official source's document requirements.
+- Distinguish documents the user says she has, documents she still needs, and documents whose requirement is unclear.
+- Prefill “have” only from explicit user confirmation or a reliable, consented record that actually establishes possession; a profile field or financial record must not imply possession of a certificate.
+- Allow the user to tick, untick and correct items. Save progress only with consent.
+- Explain accepted alternatives only when stated by the official source; do not invent substitutes.
+- Keep document readiness separate from eligibility.
+
+### Application guidance
+- Show ordered steps grounded in the official portal or department instructions.
+- Provide the genuine official link as a clear external destination.
+- Explain whether the step is online, at a service centre or at an office only when the official source says so.
+- Save a user-controlled reminder or next step if requested.
+- Do not claim application submission, receipt generation, payment, verification or live status unless an authorised integration actually completes that operation.
+
+### UI and accessibility rules
+- Keep the voice agent prominent and the information panel visually secondary.
+- Use concise cards and readable Telugu/English/Tenglish content; avoid dense government-language paragraphs.
+- Make checklists usable by touch, keyboard and screen reader.
+- Announce important panel updates accessibly.
+- Do not let the panel cover the mic controls or essential voice status.
+- Keep a text-input alternative for noisy environments or denied microphone permission.
+- Make the source and last-verified date visible without hiding them behind multiple interactions.
+
+### Acceptance criteria for this feature
+- Fresh load shows the clean voice screen and an empty information panel.
+- Asking for schemes shows only relevant verified scheme cards and official links.
+- Asking about one scheme's eligibility transforms the panel into criteria-specific checks.
+- Known profile/business details are visibly prefilled with provenance and can be corrected.
+- Unknown details remain unknown until the user answers.
+- Eligibility explanation maps each result to a published official criterion and avoids claiming official approval.
+- Asking for documents shows a separate, source-grounded checklist.
+- Asking how to apply shows ordered steps and the official destination.
+- Follow-up questions update the same panel without losing the relevant conversation context.
+- If source data is missing, stale or unverified, the UI clearly says so instead of fabricating an answer.
