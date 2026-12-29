@@ -105,10 +105,7 @@ export function DailySummaryReviewPanel({
 
       setFeedback({
         type: 'success',
-        text:
-          result.storageMode === 'persistent'
-            ? `Saved daily summary for ${formatFullDate(draft.date)} to your account database.`
-            : `Saved daily summary for ${formatFullDate(draft.date)} in local application state only — changes may not survive a page refresh.`,
+        text: `Saved daily summary for ${formatFullDate(draft.date)} to your guest database session.`,
       });
       onSaved?.(result);
     } finally {
@@ -220,9 +217,9 @@ export function DailySummaryReviewPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <button type="submit" className="btn-primary py-2.5 px-5 text-xs">
+        <button type="submit" disabled={saving} className="btn-primary py-2.5 px-5 text-xs disabled:opacity-50">
           <CheckCircle2 className="h-4 w-4" />
-          <span>Confirm &amp; Save (Local State)</span>
+          <span>{saving ? 'Saving...' : 'Confirm & Save'}</span>
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel} className="btn-secondary py-2.5 px-4 text-xs">

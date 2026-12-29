@@ -106,7 +106,7 @@ export function BusinessGrowthPanel({ activeLanguage = 'en-IN' }) {
       )}
 
       <p className="text-[11px] text-ink-muted">
-        Showing sample / confirmed local daily summaries. Estimated profit = Total Sales − Total Expenses (distinct from money received).
+        Showing your saved daily summaries. Estimated profit = Total Sales − Total Expenses (distinct from money received).
       </p>
     </div>
   );

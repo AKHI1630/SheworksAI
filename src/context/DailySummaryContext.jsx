@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { INITIAL_DAILY_SUMMARIES } from '../data/mockData';
 import {
   calculateDailyTotals,
   createDailySummaryRecord,
@@ -29,41 +28,48 @@ function mapDbSummary(row) {
 }
 
 export function DailySummaryProvider({ children }) {
-  const { user, accessToken } = useAuth();
-  const [summaries, setSummaries] = useState(() =>
-    sortSummariesAscending(INITIAL_DAILY_SUMMARIES)
-  );
-  const [storageMode, setStorageMode] = useState('guest'); // 'persistent' | 'guest'
+  const { user, accessToken, loading: authLoading, guestError, retryGuestSession } = useAuth();
+  const [summaries, setSummaries] = useState([]);
+  const [storageMode, setStorageMode] = useState('loading'); // 'loading' | 'persistent' | 'error'
   const [syncError, setSyncError] = useState('');
 
   const refreshSummaries = useCallback(async () => {
-    if (!user || !accessToken) {
-      setStorageMode('guest');
-      setSyncError('');
-      setSummaries(sortSummariesAscending(INITIAL_DAILY_SUMMARIES));
+    if (authLoading) {
+      setStorageMode('loading');
       return;
     }
 
+    if (!user || !accessToken) {
+      setStorageMode('error');
+      setSyncError(
+        guestError ||
+          'Database session is unavailable. Saved records cannot be loaded until connection succeeds.'
+      );
+      setSummaries([]);
+      return;
+    }
+
+    setStorageMode('loading');
     const res = await getMemoryDailySummaries(accessToken);
     if (!res.ok) {
-      setStorageMode('guest');
-      setSyncError(res.message || 'Could not load saved daily summaries.');
+      setStorageMode('error');
+      setSyncError(res.message || 'Could not load saved daily summaries from Supabase.');
+      setSummaries([]);
       return;
     }
 
     setStorageMode('persistent');
     setSyncError('');
     setSummaries(sortSummariesAscending((res.summaries || []).map(mapDbSummary)));
-  }, [user, accessToken]);
+  }, [user, accessToken, authLoading, guestError]);
 
   useEffect(() => {
     refreshSummaries();
   }, [refreshSummaries]);
 
   /**
-   * Enforce strictly one daily summary per date on BOTH add and edit.
-   * Uses persistent Supabase-backed /api/memory/daily-summaries when signed in,
-   * and preserves guest/demo local React state when not signed in.
+   * Persist confirmed daily summaries strictly through Supabase RLS-protected endpoints.
+   * NEVER substitutes mock data and NEVER silently falls back to local React state!
    */
   const addOrUpdateSummary = async ({ id, date, totalSales, moneyReceived, totalExpenses, notes }) => {
     const normalized = createDailySummaryRecord({
@@ -76,9 +82,7 @@ export function DailySummaryProvider({ children }) {
     });
 
     if (id) {
-      const conflict = summaries.find(
-        (item) => item.date === normalized.date && item.id !== id
-      );
+      const conflict = summaries.find((item) => item.date === normalized.date && item.id !== id);
       if (conflict) {
         return {
           ok: false,
@@ -101,43 +105,52 @@ export function DailySummaryProvider({ children }) {
       }
     }
 
-    // Persistent backend save when authenticated
-    if (user && accessToken && storageMode === 'persistent') {
-      const apiRes = id
-        ? await updateMemoryDailySummary(accessToken, id, normalized)
-        : await saveMemoryDailySummary(accessToken, normalized);
-
-      if (!apiRes.ok) {
-        return {
-          ok: false,
-          storageMode: 'persistent',
-          code: apiRes.code,
-          error: apiRes.message,
-        };
-      }
-
-      const saved = mapDbSummary(apiRes.summary);
-      setSummaries((prev) =>
-        id
-          ? sortSummariesAscending(prev.map((item) => (item.id === id ? saved : item)))
-          : sortSummariesAscending([...prev, saved])
-      );
-      return { ok: true, mode: id ? 'updated' : 'added', storageMode: 'persistent', record: saved };
+    if (!user || !accessToken) {
+      return {
+        ok: false,
+        storageMode: 'error',
+        error:
+          guestError ||
+          'Could not save because no active database guest session is connected. Please retry.',
+      };
     }
 
-    // Guest/demo local-only fallback
-    if (id) {
-      setSummaries((prev) =>
-        sortSummariesAscending(
-          prev.map((item) => (item.id === id ? { ...normalized, id } : item))
-        )
-      );
-      return { ok: true, mode: 'updated', storageMode: 'guest' };
+    const apiRes = id
+      ? await updateMemoryDailySummary(accessToken, id, normalized)
+      : await saveMemoryDailySummary(accessToken, normalized);
+
+    if (!apiRes.ok) {
+      return {
+        ok: false,
+        storageMode: 'error',
+        code: apiRes.code,
+        error: apiRes.message || 'Could not save daily summary to Supabase. Nothing was overwritten.',
+      };
     }
 
-    setSummaries((prev) => sortSummariesAscending([...prev, normalized]));
-    return { ok: true, mode: 'added', storageMode: 'guest' };
+    const saved = mapDbSummary(apiRes.summary);
+    setStorageMode('persistent');
+    setSyncError('');
+    setSummaries((prev) =>
+      id
+        ? sortSummariesAscending(prev.map((item) => (item.id === id ? saved : item)))
+        : sortSummariesAscending([...prev, saved])
+    );
+
+    return {
+      ok: true,
+      mode: id ? 'updated' : 'added',
+      storageMode: 'persistent',
+      record: saved,
+    };
   };
+
+  const retryConnection = useCallback(async () => {
+    const next = await retryGuestSession();
+    if (next?.access_token) {
+      await refreshSummaries();
+    }
+  }, [retryGuestSession, refreshSummaries]);
 
   const value = useMemo(
     () => ({
@@ -149,8 +162,9 @@ export function DailySummaryProvider({ children }) {
       totals: calculateDailyTotals(summaries),
       addOrUpdateSummary,
       refreshSummaries,
+      retryConnection,
     }),
-    [summaries, storageMode, syncError, refreshSummaries]
+    [summaries, storageMode, syncError, refreshSummaries, retryConnection]
   );
 
   return (

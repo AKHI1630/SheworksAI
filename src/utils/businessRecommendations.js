@@ -4,11 +4,11 @@
  * Kept strictly separate from React presentation so Gemini or another
  * reasoning layer can replace or augment matching later without altering UI.
  *
- * Reuses existing curated category data from mockData.js — never invents
- * guaranteed profits, loans, or unverified investment figures.
+ * Reuses curated starter category catalog from starterBusinesses.js — never
+ * invents guaranteed profits, loans, or unverified investment figures.
  */
 
-import { BUSINESS_CATEGORIES } from '../data/mockData.js';
+import { STARTER_BUSINESS_CATEGORIES } from '../data/starterBusinesses.js';
 
 const SKILL_KEYWORDS = {
   pickles: ['pickle', 'pickles', 'avakaya', 'gongura', 'cooking', 'food', 'masala', 'spice', 'పచ్చడి', 'పచ్చళ్ళు', 'వంట'],
@@ -35,7 +35,7 @@ export function getStarterBusinessRecommendations({
   query = '',
   skill = '',
   budgetRange = '',
-  categories = BUSINESS_CATEGORIES,
+  categories = STARTER_BUSINESS_CATEGORIES,
 } = {}) {
   const combined = `${query} ${skill}`.toLowerCase();
   const budgetCeiling = parseBudgetCeiling(budgetRange);

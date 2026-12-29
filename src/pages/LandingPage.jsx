@@ -496,8 +496,8 @@ export default function LandingPage() {
                 Ready to explore the SheWorks AI workspace?
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-sage-100 sm:text-base">
-                Browse the interactive Phase 1 prototype with sample sales statistics, business
-                starter categories, daily tracking previews, and language settings.
+                Explore your guest-first workspace with verified government schemes, daily sales
+                tracking, multilingual voice assistance, and language settings.
               </p>
             </div>
             <div className="flex flex-wrap gap-3.5 shrink-0">

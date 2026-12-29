@@ -106,7 +106,7 @@ export default function SettingsPage() {
             </span>
             <div>
               <h2 className="text-xl font-bold text-ink">Entrepreneur Profile</h2>
-              <p className="text-xs text-ink-muted">Basic local details (sample only)</p>
+              <p className="text-xs text-ink-muted">Basic guest preferences</p>
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import { createVoiceRouter } from './routes/voiceRoutes.js';
 import { createAssistantRouter } from './routes/assistantRoutes.js';
 import { createSchemeRouter } from './routes/schemeRoutes.js';
 import { createMemoryRouter } from './routes/memoryRoutes.js';
+import { createGuestRouter } from './routes/guestRoutes.js';
 
 export function createApp(config) {
   const app = express();
@@ -60,6 +61,7 @@ export function createApp(config) {
   app.use('/api/voice', apiRateLimit, createVoiceRouter(config));
   app.use('/api/assistant', apiRateLimit, createAssistantRouter(config));
   app.use('/api/schemes', apiRateLimit, createSchemeRouter());
+  app.use('/api/guest', apiRateLimit, createGuestRouter(config));
   app.use('/api/memory', apiRateLimit, createMemoryRouter(config));
 
   // 404 fallback

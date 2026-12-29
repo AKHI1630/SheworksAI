@@ -11,7 +11,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { BUSINESS_CATEGORIES } from '../data/mockData';
+import { STARTER_BUSINESS_CATEGORIES } from '../data/starterBusinesses';
 import womanPickles from '../assets/woman-pickles.png';
 import womanTailoring from '../assets/woman-tailoring.png';
 import womanSnacks from '../assets/woman-snacks.png';
@@ -80,7 +80,7 @@ export default function StartBusinessPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          {BUSINESS_CATEGORIES.map((cat) => {
+          {STARTER_BUSINESS_CATEGORIES.map((cat) => {
             const style = ACCENT_STYLES[cat.accent] || ACCENT_STYLES.peach;
             return (
               <article
