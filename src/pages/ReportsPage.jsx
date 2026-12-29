@@ -205,12 +205,21 @@ export default function ReportsPage() {
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-between text-xs">
-                <span className="text-ink-muted">{rep.daysLogged} days logged</span>
+              <div className="mt-5 flex items-end justify-between gap-2 text-xs">
+                <div className="space-y-0.5 text-ink-muted">
+                  {rep.reportingPeriodDays != null ? (
+                    <>
+                      <p>Reporting period: {rep.reportingPeriodDays} days</p>
+                      <p>Detailed daily records: {rep.detailedRecords}</p>
+                    </>
+                  ) : (
+                    <p>{rep.daysLogged} days logged</p>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setPdfMessage(true)}
-                  className="font-bold text-sage-600 hover:underline"
+                  className="font-bold text-sage-600 hover:underline shrink-0"
                 >
                   PDF placeholder →
                 </button>

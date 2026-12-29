@@ -179,9 +179,10 @@ export const REPORT_SUMMARIES = [
     received: `₹${DEC_WEEK4_RECEIVED.toLocaleString('en-IN')} (Wk 4 sample)`,
     expenses: `₹${DEC_TOTAL_EXPENSES.toLocaleString('en-IN')}`,
     estimatedProfit: `₹${DEC_ESTIMATED_PROFIT.toLocaleString('en-IN')}`,
-    daysLogged: 28,
+    reportingPeriodDays: 28,
+    detailedRecords: INITIAL_DAILY_SUMMARIES.length,
     status: 'Sample estimate',
-    note: 'Sales & expenses equal Weeks 1–4 above; money received reflects the 7 detailed Week 4 daily summaries.',
+    note: 'Sales & expenses equal Weeks 1–4 above; money received reflects the 7 detailed Week 4 daily summaries (23–29 Dec).',
   },
   {
     id: 'nov-2026',
