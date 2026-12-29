@@ -55,7 +55,9 @@ export function DailySummaryReviewPanel({
       ? salesNum - expNum
       : null;
 
-  const handleSave = (e) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e) => {
     e.preventDefault();
 
     const s = Number(draft.totalSales);
@@ -85,24 +87,33 @@ export function DailySummaryReviewPanel({
       return;
     }
 
-    const result = addOrUpdateSummary({
-      date: draft.date,
-      totalSales: s,
-      moneyReceived: r,
-      totalExpenses: x,
-      notes: draft.notes,
-    });
+    setSaving(true);
+    try {
+      const result = await addOrUpdateSummary({
+        date: draft.date,
+        totalSales: s,
+        moneyReceived: r,
+        totalExpenses: x,
+        notes: draft.notes,
+      });
 
-    if (!result.ok) {
-      setFeedback({ type: 'error', text: result.error });
-      return;
+      if (!result.ok) {
+        // Preserve draft cleanly so user can fix or retry
+        setFeedback({ type: 'error', text: result.error });
+        return;
+      }
+
+      setFeedback({
+        type: 'success',
+        text:
+          result.storageMode === 'persistent'
+            ? `Saved daily summary for ${formatFullDate(draft.date)} to your account database.`
+            : `Saved daily summary for ${formatFullDate(draft.date)} in local application state only — changes may not survive a page refresh.`,
+      });
+      onSaved?.(result);
+    } finally {
+      setSaving(false);
     }
-
-    setFeedback({
-      type: 'success',
-      text: `Saved daily summary for ${formatFullDate(draft.date)} in local React state (not persisted to a database).`,
-    });
-    onSaved?.(result);
   };
 
   return (

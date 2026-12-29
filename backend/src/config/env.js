@@ -29,6 +29,15 @@ function parsePort(rawPort) {
   return port;
 }
 
+function parsePositiveInt(rawValue, fallback, label) {
+  if (rawValue === undefined || rawValue === '') return fallback;
+  const num = Number(rawValue);
+  if (!Number.isInteger(num) || num < 1) {
+    throw new Error(`Invalid ${label} value "${rawValue}". Expected a positive integer.`);
+  }
+  return num;
+}
+
 function parseOrigins(rawOrigin) {
   const fallback = 'http://localhost:5173';
   const list = String(rawOrigin || fallback)
@@ -45,7 +54,6 @@ function parseOrigins(rawOrigin) {
       throw new Error('Wildcard "*" is not allowed for FRONTEND_ORIGIN. Specify explicit origin(s).');
     }
     try {
-      // Validate origin syntax without logging secrets
       new URL(origin);
     } catch {
       throw new Error(`Invalid FRONTEND_ORIGIN URL: "${origin}".`);
@@ -69,19 +77,59 @@ export function loadConfig() {
   const allowedOrigins = parseOrigins(process.env.FRONTEND_ORIGIN);
   const jsonLimit = parseJsonLimit(process.env.JSON_LIMIT);
 
-  // Store ONLY boolean readiness flags in exported config — never export raw API key strings!
   const sarvamKeyPresent = isRealSecretConfigured(process.env.SARVAM_API_KEY);
   const geminiKeyPresent = isRealSecretConfigured(process.env.GEMINI_API_KEY);
+  const supabaseUrl = String(process.env.SUPABASE_URL || '').trim();
+  const supabaseAnonKey = String(process.env.SUPABASE_ANON_KEY || '').trim();
+  const supabaseConfigured =
+    isRealSecretConfigured(supabaseUrl) &&
+    /^https:\/\//i.test(supabaseUrl) &&
+    !/your-project-ref/i.test(supabaseUrl) &&
+    isRealSecretConfigured(supabaseAnonKey);
 
+  // Never include raw API key values in exported config (only safe metadata & booleans)
   return Object.freeze({
     nodeEnv,
     isProduction: nodeEnv === 'production',
     port,
     allowedOrigins,
     jsonLimit,
+    sarvam: Object.freeze({
+      sttModel: String(process.env.SARVAM_STT_MODEL || 'saaras:v4').trim(),
+      ttsModel: String(process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash').trim(),
+      ttsSpeaker: String(process.env.SARVAM_TTS_SPEAKER || 'shubh_enhi_ads').trim(),
+    }),
+    gemini: Object.freeze({
+      model: String(process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim(),
+    }),
+    supabase: Object.freeze({
+      configured: supabaseConfigured,
+      url: supabaseConfigured ? supabaseUrl.replace(/\/$/, '') : '',
+    }),
+    limits: Object.freeze({
+      maxAudioBytes: parsePositiveInt(process.env.VOICE_MAX_AUDIO_BYTES, 5 * 1024 * 1024, 'VOICE_MAX_AUDIO_BYTES'),
+      maxDurationSeconds: parsePositiveInt(process.env.VOICE_MAX_DURATION_SECONDS, 30, 'VOICE_MAX_DURATION_SECONDS'),
+      maxTtsChars: parsePositiveInt(process.env.VOICE_MAX_TTS_CHARS, 500, 'VOICE_MAX_TTS_CHARS'),
+      rateLimitPerMinute: parsePositiveInt(process.env.VOICE_RATE_LIMIT_PER_MINUTE, 12, 'VOICE_RATE_LIMIT_PER_MINUTE'),
+      requestTimeoutMs: parsePositiveInt(process.env.VOICE_REQUEST_TIMEOUT_MS, 20000, 'VOICE_REQUEST_TIMEOUT_MS'),
+    }),
     providerKeysPresent: Object.freeze({
       sarvam: sarvamKeyPresent,
       gemini: geminiKeyPresent,
+      supabase: supabaseConfigured,
     }),
   });
+}
+
+/** Internal server-only accessor for provider credentials. Never serialize or log return values. */
+export function getServerApiKey(provider) {
+  const raw =
+    provider === 'sarvam'
+      ? process.env.SARVAM_API_KEY
+      : provider === 'gemini'
+      ? process.env.GEMINI_API_KEY
+      : provider === 'supabase_anon'
+      ? process.env.SUPABASE_ANON_KEY
+      : '';
+  return isRealSecretConfigured(raw) ? String(raw).trim() : '';
 }

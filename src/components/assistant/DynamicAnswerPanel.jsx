@@ -2,12 +2,14 @@ import React from 'react';
 import { Loader2, AlertTriangle, SearchX, Info } from 'lucide-react';
 import { BusinessRecommendationsPanel } from './BusinessRecommendationsPanel';
 import { DailySummaryReviewPanel } from './DailySummaryReviewPanel';
+import { BusinessGrowthPanel } from './BusinessGrowthPanel';
 import { SchemeCard } from '../schemes/SchemeCard';
 import { SchemeDetailView } from '../schemes/SchemeDetailView';
 import { EligibilityCriterionItem } from '../schemes/EligibilityCriterionItem';
 import { DocumentChecklist } from '../schemes/DocumentChecklist';
 import { ApplicationSteps } from '../schemes/ApplicationSteps';
 import { OfficialSourceMeta } from '../schemes/OfficialSourceMeta';
+import { getWorkspaceStrings } from '../../utils/workspaceStrings';
 
 /**
  * Dynamic Answer Panel rendered directly below the microphone control on /assistant.
@@ -27,6 +29,7 @@ import { OfficialSourceMeta } from '../schemes/OfficialSourceMeta';
 export function DynamicAnswerPanel({
   panelState = 'empty',
   payload = {},
+  activeLanguage = 'en-IN',
   onSelectScheme,
   onBackToSchemes,
   onOpenEligibility,
@@ -37,6 +40,8 @@ export function DynamicAnswerPanel({
   onClearDraft,
   onRetry,
 }) {
+  const t = getWorkspaceStrings(activeLanguage);
+
   if (panelState === 'empty') {
     return (
       <section
@@ -44,9 +49,7 @@ export function DynamicAnswerPanel({
         aria-live="polite"
         className="rounded-3xl border border-dashed border-cream-300/90 bg-white/55 px-6 py-10 text-center"
       >
-        <p className="text-sm text-ink-muted">
-          Ask about business ideas, government schemes, eligibility, documents or application steps.
-        </p>
+        <p className="text-sm text-ink-muted font-telugu">{t.emptyWorkspace}</p>
       </section>
     );
   }
@@ -116,6 +119,7 @@ export function DynamicAnswerPanel({
         <BusinessRecommendationsPanel
           recommendations={payload.recommendations || []}
           queryLabel={payload.queryLabel || ''}
+          activeLanguage={activeLanguage}
         />
       )}
 
@@ -127,11 +131,15 @@ export function DynamicAnswerPanel({
         />
       )}
 
+      {panelState === 'business_growth' && (
+        <BusinessGrowthPanel activeLanguage={activeLanguage} />
+      )}
+
       {panelState === 'scheme_results' && (
         <div className="space-y-4">
           <div>
-            <h3 className="text-xl font-bold text-ink">
-              {payload.heading || 'Government Scheme Results'}
+            <h3 className="text-xl font-bold text-ink font-telugu">
+              {t.headings.schemes}
             </h3>
             <p className="text-xs text-ink-muted">
               Only source-grounded records relevant to your question appear here.
@@ -162,12 +170,53 @@ export function DynamicAnswerPanel({
       {panelState === 'eligibility_checklist' && (
         <div className="space-y-4">
           <div>
-            <h3 className="text-xl font-bold text-ink">Eligibility Checklist</h3>
+            <h3 className="text-xl font-bold text-ink font-telugu">
+              {payload.schemeName
+                ? `${t.headings.eligibility} — ${payload.schemeName}`
+                : t.headings.eligibility}
+            </h3>
             <p className="text-xs text-ink-muted">
-              Review and edit every condition. Results are informational only — never official
-              eligibility or guaranteed approval.
+              Review and edit every condition. Results are deterministic preliminary checks — never
+              official eligibility or guaranteed approval.
             </p>
           </div>
+
+          {payload.evaluation && (
+            <div
+              className={`rounded-2xl border p-4 text-xs space-y-2 ${
+                payload.evaluation.overallStatus === 'potentially_eligible'
+                  ? 'border-sage-300 bg-sage-50/90 text-sage-700'
+                  : payload.evaluation.overallStatus === 'not_eligible'
+                  ? 'border-peach-300 bg-peach-50/90 text-peach-600'
+                  : 'border-ochre-300 bg-ochre-50/90 text-ink-soft'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-ink font-telugu">
+                  {t.eligibilityOverall[payload.evaluation.overallStatus] ||
+                    payload.evaluation.overallLabel}
+                </p>
+                {payload.evaluation.counts && (
+                  <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-sage-700">
+                      {t.met}: {payload.evaluation.counts.met}
+                    </span>
+                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-peach-600">
+                      {t.notMet}: {payload.evaluation.counts.not_met}
+                    </span>
+                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-ink-soft">
+                      {t.missing}: {payload.evaluation.counts.unknown}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {payload.evaluation.disclaimer && (
+                <p className="text-[11px] leading-relaxed text-ink-muted">
+                  {payload.evaluation.disclaimer}
+                </p>
+              )}
+            </div>
+          )}
 
           <OfficialSourceMeta source={payload.source} compact />
 
@@ -194,6 +243,7 @@ export function DynamicAnswerPanel({
           documents={payload.documents || []}
           source={payload.source}
           isDemo={payload.isDemo}
+          activeLanguage={activeLanguage}
           onToggleStatus={onDocumentStatusChange}
         />
       )}

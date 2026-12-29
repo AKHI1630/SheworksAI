@@ -67,7 +67,7 @@ export default function ManageBusinessPage() {
     setNotice({ type: '', text: '' });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!form.date) {
@@ -97,7 +97,7 @@ export default function ManageBusinessPage() {
       return;
     }
 
-    const result = addOrUpdateSummary({
+    const result = await addOrUpdateSummary({
       id: editingId,
       date: form.date,
       totalSales: salesVal,
@@ -114,12 +114,17 @@ export default function ManageBusinessPage() {
       return;
     }
 
+    const where =
+      result.storageMode === 'persistent'
+        ? 'saved to your account'
+        : 'guest local state only';
+
     setNotice({
       type: 'success',
       text:
         result.mode === 'updated'
-          ? `Updated daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`
-          : `Saved daily summary for ${formatFullDate(form.date)} (local Phase 1 state).`,
+          ? `Updated daily summary for ${formatFullDate(form.date)} (${where}).`
+          : `Saved daily summary for ${formatFullDate(form.date)} (${where}).`,
     });
 
     setEditingId(null);

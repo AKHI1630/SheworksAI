@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useReducer, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Mic,
+  PhoneOff,
   Send,
   RotateCcw,
   Menu,
@@ -14,25 +15,45 @@ import {
   FileBarChart2,
   Settings,
   Volume2,
+  VolumeX,
   AlertCircle,
   Loader2,
-  Eye,
   Languages,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { AudioWave } from '../components/AudioWave';
 import { MugguCorner } from '../components/MugguDecor';
 import { DynamicAnswerPanel } from '../components/assistant/DynamicAnswerPanel';
+import { useAuth } from '../context/AuthContext';
 import { useLanguagePreference } from '../context/LanguageContext';
+import { useDailySummaries } from '../context/DailySummaryContext';
 import {
-  buildDownstreamLanguagePayload,
   createEmptyLanguageContext,
   getLocaleLabel,
   reEvaluateTurnLanguage,
   verifyTtsPlaybackSupport,
 } from '../utils/languageConfig';
-import { getStarterBusinessRecommendations } from '../utils/businessRecommendations';
-import { getTodayLocalISO } from '../utils/dailySummary';
+import {
+  VOICE_STATES,
+  createInitialVoiceSessionState,
+  voiceSessionReducer,
+} from '../utils/voiceSessionMachine';
+import { getWorkspaceStrings } from '../utils/workspaceStrings';
+import { createLiveMicSession } from '../services/liveVoiceSession';
+import {
+  evaluateSchemeEligibilityApi,
+  fetchSchemeDetails,
+  fetchSchemeDocuments,
+  fetchSchemeSteps,
+  getVoiceCapabilities,
+  sendAssistantMessage,
+  synthesizeReplyAudio,
+  transcribeSpeech,
+} from '../services/assistantApi';
+import {
+  saveDocumentProgressApi,
+  saveSchemeProgressApi,
+} from '../services/memoryApi';
 
 const MENU_LINKS = [
   { to: '/', label: 'Home', icon: Home },
@@ -44,148 +65,91 @@ const MENU_LINKS = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const STATUS_META = {
-  idle: { label: 'Ready', dot: 'bg-sage-500', pill: 'bg-sage-100 text-sage-700' },
-  listening: { label: 'Listening', dot: 'bg-peach-500 animate-ping', pill: 'bg-peach-100 text-peach-600' },
-  processing: { label: 'Processing', dot: 'bg-ochre-400 animate-pulse', pill: 'bg-ochre-100 text-ochre-500' },
-  speaking: { label: 'Speaking', dot: 'bg-sage-600 animate-pulse', pill: 'bg-sage-100 text-sage-700' },
-  error: { label: 'Unavailable', dot: 'bg-peach-600', pill: 'bg-peach-100 text-peach-600' },
-};
-
-// Strictly placeholder DEMO DATA used ONLY when the user explicitly clicks a layout preview button.
-// Contains NO real government scheme names, NO invented benefits, NO fake URLs.
-const DEMO_SCHEME = {
-  id: 'demo-placeholder-scheme',
-  title: '[DEMO] Sample Scheme Placeholder',
-  summary:
-    'Placeholder card for testing layout only. Real government scheme details will come from verified source records.',
-  description:
-    'This DEMO DATA placeholder shows how verified scheme details will appear inside the Dynamic Answer Panel once the curated official knowledge base is connected.',
-  isDemo: true,
-  source: {
-    isDemo: true,
-    verificationStatus: 'unverified',
-    authority: '[Demo Authority Placeholder]',
-    lastVerified: 'Not verified (layout preview)',
-    officialUrl: '',
-  },
-};
-
-const DEMO_CRITERIA = [
-  {
-    id: 'demo-crit-1',
-    label: '[DEMO] Sample yes/no published condition',
-    publishedRule: 'Placeholder demonstrating an editable criterion with saved-profile provenance.',
-    inputType: 'boolean',
-    value: true,
-    status: 'matches',
-    provenance: 'From your saved profile (DEMO)',
-  },
-  {
-    id: 'demo-crit-2',
-    label: '[DEMO] Sample condition requiring confirmation',
-    publishedRule: 'Placeholder demonstrating an item that cannot be inferred from business records.',
-    inputType: 'boolean',
-    value: null,
-    status: 'needs_confirmation',
-    provenance: 'Not yet confirmed',
-    caution:
-      'Reminder: Estimated business profit, sales, and money received are never used as household income or official annual turnover.',
-  },
-  {
-    id: 'demo-crit-3',
-    label: '[DEMO] Sample unprovided detail',
-    publishedRule: 'Placeholder demonstrating how missing data remains explicitly Unknown.',
-    inputType: 'text',
-    value: '',
-    status: 'unknown',
-    provenance: 'Not yet provided',
-  },
-  {
-    id: 'demo-crit-4',
-    label: '[DEMO] Sample non-matching condition',
-    publishedRule: 'Placeholder demonstrating the "Does not match" state.',
-    inputType: 'boolean',
-    value: false,
-    status: 'does_not_match',
-    provenance: 'Edited by you (DEMO)',
-  },
-];
-
-const DEMO_DOCUMENTS = [
-  {
-    id: 'demo-doc-1',
-    name: '[DEMO] Sample identity document placeholder',
-    notes: 'Document possession is never assumed from profile fields.',
-    status: 'have',
-  },
-  {
-    id: 'demo-doc-2',
-    name: '[DEMO] Sample certificate placeholder',
-    notes: 'Mark honestly whether you have this document or still need it.',
-    status: 'need',
-  },
-  {
-    id: 'demo-doc-3',
-    name: '[DEMO] Sample optional/unclear document placeholder',
-    notes: 'Shown when the official source requirement needs confirmation.',
-    status: 'unclear',
-  },
-];
-
-const DEMO_STEPS = [
-  {
-    id: 'demo-step-1',
-    title: '[DEMO] Review official portal instructions',
-    detail: 'Placeholder ordered step showing an online destination channel.',
-    channel: 'online',
-    officialUrl: '',
-  },
-  {
-    id: 'demo-step-2',
-    title: '[DEMO] Visit authorised local service centre if specified',
-    detail: 'Displayed only when the official source lists an in-person option.',
-    channel: 'service_centre',
-    officialUrl: '',
-  },
-  {
-    id: 'demo-step-3',
-    title: '[DEMO] Submit directly on the official portal or office',
-    detail: 'SheWorks AI does not submit applications on your behalf.',
-    channel: 'office',
-    officialUrl: '',
-  },
-];
-
-function getPromptPlaceholder() {
-  return 'Type in any language (business ideas, schemes, eligibility, or daily summary)...';
-}
-
 export default function AssistantPage() {
+  const { user, accessToken } = useAuth();
   const { languagePreference, isManualOverride, setAutoMode } = useLanguagePreference();
+  const { totals, summaries } = useDailySummaries();
+
+  const [session, dispatch] = useReducer(voiceSessionReducer, undefined, createInitialVoiceSessionState);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showDemoControls, setShowDemoControls] = useState(false);
+  const [capabilities, setCapabilities] = useState({
+    checked: false,
+    reachable: false,
+    sarvamConfigured: false,
+    geminiConfigured: false,
+    ttsModel: null,
+    ttsSpeaker: null,
+    supportedTtsLanguages: [],
+  });
   const [languageContext, setLanguageContext] = useState(() => createEmptyLanguageContext());
-  const [voiceState, setVoiceState] = useState('idle'); // idle | listening | processing | speaking | error
   const [textInput, setTextInput] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [lastUserTranscript, setLastUserTranscript] = useState('');
+  const [lastAssistantReply, setLastAssistantReply] = useState('');
   const [panelState, setPanelState] = useState('empty');
   const [panelPayload, setPanelPayload] = useState({});
-  const [criteria, setCriteria] = useState(DEMO_CRITERIA);
-  const [documents, setDocuments] = useState(DEMO_DOCUMENTS);
-  const [voiceNotice, setVoiceNotice] = useState('');
+  const [activeSchemeId, setActiveSchemeId] = useState(null);
+  const [lastSchemeIds, setLastSchemeIds] = useState([]);
+  const [conversationHints, setConversationHints] = useState({ businessTopic: null, budget: null });
+  const [eligibilityAnswers, setEligibilityAnswers] = useState({});
+  const [docStatusesByScheme, setDocStatusesByScheme] = useState({});
+  const [notice, setNotice] = useState('');
+  const [lastFailedTurn, setLastFailedTurn] = useState(null);
 
   const menuRef = useRef(null);
+  const liveMicRef = useRef(null);
+  const audioRef = useRef(null);
+  const abortRef = useRef(null);
+  const sessionActiveRef = useRef(false);
+  const stateRef = useRef(session.state);
 
-  // Close simple menu on Escape or outside click for clean keyboard UX
+  useEffect(() => {
+    sessionActiveRef.current = session.active;
+    stateRef.current = session.state;
+  }, [session.active, session.state]);
+
+  // Keep latest values accessible inside async VAD callbacks
+  const latestRef = useRef({});
+  latestRef.current = {
+    languageContext,
+    languagePreference,
+    isManualOverride,
+    capabilities,
+    totals,
+    summaries,
+    history,
+    activeSchemeId,
+    lastSchemeIds,
+    conversationHints,
+    eligibilityAnswers,
+    docStatusesByScheme,
+    accessToken,
+    user,
+  };
+
+  useEffect(() => {
+    let active = true;
+    getVoiceCapabilities().then((caps) => {
+      if (active) setCapabilities({ checked: true, ...caps });
+    });
+    return () => {
+      active = false;
+      liveMicRef.current?.destroy();
+      liveMicRef.current = null;
+      abortRef.current?.abort();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setMenuOpen(false);
     };
     const onClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
     };
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onClickOutside);
@@ -195,207 +159,464 @@ export default function AssistantPage() {
     };
   }, []);
 
+  const activeLanguage =
+    (isManualOverride && languagePreference.overrideLocale) ||
+    languageContext.activeLocale ||
+    'en-IN';
+  const t = getWorkspaceStrings(activeLanguage);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  }, []);
+
+  const cancelInFlight = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+  }, []);
+
+  const resumeLiveListeningIfActive = useCallback(() => {
+    if (sessionActiveRef.current && liveMicRef.current) {
+      liveMicRef.current.resumeListening();
+      dispatch({ type: 'READY_TO_LISTEN' });
+    } else {
+      dispatch({ type: 'SPEAKING_END' });
+    }
+  }, []);
+
+  const playSpeech = useCallback(
+    async (text, languageCode, signal) => {
+      const caps = latestRef.current.capabilities;
+      const check = verifyTtsPlaybackSupport({
+        locale: languageCode,
+        configuredModel: caps.ttsModel,
+        configuredSpeaker: caps.ttsSpeaker,
+        verifiedLocales: caps.supportedTtsLanguages,
+      });
+
+      if (!check.supported) {
+        setNotice(check.reason);
+        resumeLiveListeningIfActive();
+        return;
+      }
+
+      stopAudio();
+      // Echo protection: pause VAD mic capture while speaker plays assistant voice
+      liveMicRef.current?.pauseListening();
+      dispatch({ type: 'SPEAKING_START' });
+
+      const ttsRes = await synthesizeReplyAudio({ text, languageCode: check.locale, signal });
+      if (ttsRes.aborted) return;
+
+      if (!ttsRes.ok) {
+        setNotice(ttsRes.message);
+        resumeLiveListeningIfActive();
+        return;
+      }
+
+      try {
+        const audio = new Audio(`data:${ttsRes.mimeType};base64,${ttsRes.audioBase64}`);
+        audioRef.current = audio;
+        audio.onended = () => {
+          audioRef.current = null;
+          resumeLiveListeningIfActive();
+        };
+        audio.onerror = () => {
+          audioRef.current = null;
+          resumeLiveListeningIfActive();
+        };
+        await audio.play();
+      } catch {
+        audioRef.current = null;
+        setNotice('Audio playback was blocked by the browser. Tap Listen to play.');
+        resumeLiveListeningIfActive();
+      }
+    },
+    [resumeLiveListeningIfActive, stopAudio]
+  );
+
+  const executeChatTurn = useCallback(
+    async ({ userText, detectedLanguage = null, languageProbability = null, speakReply = false }) => {
+      cancelInFlight();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const cur = latestRef.current;
+      dispatch({ type: 'SPEECH_END' });
+      setLastFailedTurn(null);
+
+      const schemeDocs =
+        cur.activeSchemeId && cur.docStatusesByScheme[cur.activeSchemeId]
+          ? Object.entries(cur.docStatusesByScheme[cur.activeSchemeId]).map(([id, status]) => ({
+              id,
+              status,
+            }))
+          : [];
+
+      const res = await sendAssistantMessage({
+        message: userText,
+        detectedLanguage,
+        languageProbability,
+        manualOverride: cur.isManualOverride ? cur.languagePreference.overrideLocale : null,
+        history: cur.history.slice(-8),
+        accessToken: cur.accessToken,
+        signal: controller.signal,
+        context: {
+          totals: cur.totals,
+          existingDates: cur.summaries.map((s) => s.date),
+          activeSchemeId: cur.activeSchemeId,
+          lastSchemeIds: cur.lastSchemeIds,
+          businessTopic: cur.conversationHints.businessTopic,
+          budget: cur.conversationHints.budget,
+          eligibilityAnswers: cur.eligibilityAnswers,
+          documentStatuses: schemeDocs,
+        },
+      });
+
+      if (res.aborted) return;
+
+      if (!res.ok) {
+        setNotice(res.message);
+        setLastFailedTurn({ userText, detectedLanguage, languageProbability, speakReply });
+        if (sessionActiveRef.current) {
+          dispatch({ type: 'ERROR', code: res.code, message: res.message, keepActive: true });
+        } else {
+          dispatch({ type: 'ERROR', code: res.code, message: res.message, keepActive: false });
+        }
+        return;
+      }
+
+      const nextCtx = reEvaluateTurnLanguage({
+        currentContext: cur.languageContext,
+        preference: cur.languagePreference,
+        providerResult: res.detectedLanguage
+          ? {
+              locale: res.detectedLanguage,
+              source: detectedLanguage ? 'saaras_v4_speech' : 'text_detection',
+            }
+          : null,
+      });
+      setLanguageContext(nextCtx);
+      setLastAssistantReply(res.reply);
+      setHistory((prev) => [
+        ...prev.slice(-7),
+        { role: 'user', text: userText },
+        { role: 'assistant', text: res.reply },
+      ]);
+
+      if (res.activeSchemeId) setActiveSchemeId(res.activeSchemeId);
+      if (Array.isArray(res.displayedSchemeIds) && res.displayedSchemeIds.length > 0) {
+        setLastSchemeIds(res.displayedSchemeIds);
+      }
+      if (res.conversationHints) setConversationHints(res.conversationHints);
+
+      // Persist explicit document updates (never mutates eligibility criteria!)
+      if (Array.isArray(res.documentUpdates) && res.documentUpdates.length > 0) {
+        setDocStatusesByScheme((prev) => {
+          const next = { ...prev };
+          for (const upd of res.documentUpdates) {
+            next[upd.schemeId] = {
+              ...(next[upd.schemeId] || {}),
+              [upd.documentId]: upd.status,
+            };
+          }
+          return next;
+        });
+      }
+
+      // Update Dynamic Visual Workspace directly from backend domain result
+      if (res.panelType && res.panelType !== 'none' && res.panelData) {
+        setPanelState(res.panelType);
+        setPanelPayload(res.panelData);
+      } else if (res.panelType === 'business_growth') {
+        setPanelState('business_growth');
+        setPanelPayload({});
+      }
+
+      const replyLang = res.detectedLanguage || nextCtx.activeLocale || null;
+      if (speakReply && res.ttsSupported && replyLang) {
+        await playSpeech(res.reply, replyLang, controller.signal);
+      } else {
+        if (speakReply && !res.ttsSupported && res.ttsReason) {
+          setNotice(res.ttsReason);
+        }
+        resumeLiveListeningIfActive();
+      }
+    },
+    [cancelInFlight, playSpeech, resumeLiveListeningIfActive]
+  );
+
+  const handleUtteranceReady = useCallback(
+    async ({ blob, durationSeconds }) => {
+      if (!sessionActiveRef.current) return;
+      liveMicRef.current?.pauseListening();
+      cancelInFlight();
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      dispatch({ type: 'SPEECH_END' });
+      setNotice('');
+
+      const cur = latestRef.current;
+      const sttRes = await transcribeSpeech({
+        blob,
+        durationSeconds,
+        languageOverride: cur.isManualOverride ? cur.languagePreference.overrideLocale : null,
+        signal: controller.signal,
+      });
+
+      if (sttRes.aborted) return;
+
+      if (!sttRes.ok) {
+        setNotice(sttRes.message);
+        if (sttRes.code === 'NETWORK_ERROR') {
+          dispatch({ type: 'RECONNECTING', message: sttRes.message });
+          setTimeout(() => {
+            if (sessionActiveRef.current) resumeLiveListeningIfActive();
+          }, 1800);
+        } else {
+          resumeLiveListeningIfActive();
+        }
+        return;
+      }
+
+      setLastUserTranscript(sttRes.transcript);
+      await executeChatTurn({
+        userText: sttRes.transcript,
+        detectedLanguage: sttRes.detectedLanguage,
+        languageProbability: sttRes.languageProbability,
+        speakReply: true,
+      });
+    },
+    [cancelInFlight, executeChatTurn, resumeLiveListeningIfActive]
+  );
+
+  const startLiveSession = async () => {
+    stopAudio();
+    cancelInFlight();
+    setNotice('');
+    dispatch({ type: 'START_REQUEST' });
+
+    try {
+      const mic = await createLiveMicSession({
+        onSpeechStart: () => {
+          dispatch({ type: 'SPEECH_START' });
+        },
+        onUtteranceReady: handleUtteranceReady,
+        onError: (err) => {
+          setNotice(err?.message || 'Microphone error occurred.');
+          dispatch({ type: 'ERROR', code: 'MIC_ERROR', message: err?.message });
+        },
+      });
+      dispatch({ type: 'PERMISSION_GRANTED' });
+      liveMicRef.current = mic;
+      dispatch({ type: 'READY_TO_LISTEN' });
+    } catch (err) {
+      setNotice(err?.message || 'Microphone unavailable.');
+      dispatch({ type: 'ERROR', code: err?.code || 'MIC_DENIED', message: err?.message });
+    }
+  };
+
+  const endLiveSession = () => {
+    cancelInFlight();
+    stopAudio();
+    liveMicRef.current?.destroy();
+    liveMicRef.current = null;
+    dispatch({ type: 'END_SESSION' });
+  };
+
+  const handleInterrupt = () => {
+    stopAudio();
+    cancelInFlight();
+    dispatch({ type: 'INTERRUPT' });
+    if (sessionActiveRef.current && liveMicRef.current) {
+      liveMicRef.current.resumeListening();
+      setTimeout(() => {
+        if (sessionActiveRef.current && stateRef.current === VOICE_STATES.INTERRUPTED) {
+          dispatch({ type: 'READY_TO_LISTEN' });
+        }
+      }, 200);
+    }
+  };
+
   const handleNewConversation = () => {
-    setMessages([]);
+    endLiveSession();
+    setHistory([]);
+    setLastUserTranscript('');
+    setLastAssistantReply('');
     setPanelState('empty');
     setPanelPayload({});
+    setActiveSchemeId(null);
+    setLastSchemeIds([]);
+    setConversationHints({ businessTopic: null, budget: null });
+    setEligibilityAnswers({});
+    setDocStatusesByScheme({});
     setLanguageContext(createEmptyLanguageContext());
-    setVoiceState('idle');
-    setVoiceNotice('');
+    setNotice('');
+    setLastFailedTurn(null);
     setTextInput('');
   };
 
-  // Transparent frontend-only mic interaction — NEVER fakes speech recognition or language detection!
-  const handleMicClick = () => {
-    const ttsCheck = verifyTtsPlaybackSupport({
-      locale: isManualOverride ? languagePreference.overrideLocale : languageContext.activeLocale,
-    });
-    setVoiceState('error');
-    setVoiceNotice(
-      `Live Sarvam Saaras v4 automatic language detection and speech transcription are not connected yet in this frontend preview. ${ttsCheck.reason} Please type your question below.`
-    );
+  const handleMainOrbClick = () => {
+    if (session.state === VOICE_STATES.ASSISTANT_SPEAKING) {
+      handleInterrupt();
+      return;
+    }
+    if (session.state === VOICE_STATES.SPEECH_DETECTED) {
+      liveMicRef.current?.forceSubmitUtterance();
+      return;
+    }
+    if (session.active) {
+      endLiveSession();
+      return;
+    }
+    startLiveSession();
   };
 
-  const handleSendText = (e) => {
+  const handleSendText = async (e) => {
     e.preventDefault();
     const query = textInput.trim();
     if (!query) return;
-
     setTextInput('');
-    setVoiceNotice('');
-    setVoiceState('idle');
+    setNotice('');
+    stopAudio();
+    setLastUserTranscript(query);
+    await executeChatTurn({ userText: query, speakReply: false });
+  };
 
-    // Re-evaluate language context on EVERY turn (no fake client detection; awaits backend result)
-    const nextLangCtx = reEvaluateTurnLanguage({
-      currentContext: languageContext,
-      preference: languagePreference,
-      providerResult: null,
-    });
-    const downstreamLang = buildDownstreamLanguagePayload({
-      languageContext: nextLangCtx,
-      preference: languagePreference,
-    });
-    setLanguageContext(nextLangCtx);
-
-    const turnMeta = isManualOverride
-      ? `Override: ${getLocaleLabel(downstreamLang.detectedLocale)}`
-      : 'Language detection awaits backend';
-
-    const lower = query.toLowerCase();
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text: query, meta: turnMeta },
-    ]);
-
-    // 1. Daily summary review workflow trigger (no fake speech extraction)
-    if (/daily summary|sales|expense|received|అమ్మకాలు|ఖర్చులు|సారాంశం/.test(lower)) {
-      const reply =
-        'Opened the daily summary review form below. Please review or enter your figures before saving (local React state only).';
-      setMessages((prev) => [...prev, { id: `a-${Date.now() + 1}`, role: 'assistant', text: reply }]);
-      setPanelState('daily_summary_review');
-      setPanelPayload({
-        dailySummaryDraft: {
-          date: getTodayLocalISO(),
-          totalSales: '',
-          moneyReceived: '',
-          totalExpenses: '',
-          notes: '',
-        },
-      });
+  const handleSelectScheme = async (scheme) => {
+    if (!scheme) return;
+    const res = await fetchSchemeDetails(scheme.id);
+    if (!res.ok) {
+      setNotice(res.message);
       return;
     }
+    setActiveSchemeId(scheme.id);
+    setPanelState('scheme_details');
+    setPanelPayload({ selectedScheme: res.scheme });
+  };
 
-    // 2. Starter business ideas -> reuse existing Start categories cleanly
-    const recs = getStarterBusinessRecommendations({ query });
-    if (recs.length > 0) {
-      const reply = `Showing ${recs.length} existing starter business ${
-        recs.length === 1 ? 'category' : 'categories'
-      } from SheWorks AI below.`;
-      setMessages((prev) => [...prev, { id: `a-${Date.now() + 1}`, role: 'assistant', text: reply }]);
-      setPanelState('business_recommendations');
-      setPanelPayload({ recommendations: recs, queryLabel: query });
+  const handleOpenEligibility = async () => {
+    const schemeId = panelPayload?.selectedScheme?.id || activeSchemeId;
+    if (!schemeId) return;
+    const res = await evaluateSchemeEligibilityApi(schemeId, eligibilityAnswers);
+    if (!res.ok) {
+      setNotice(res.message);
       return;
     }
-
-    // 3. Government schemes / eligibility / docs / application -> honest no_result (NEVER fabricate!)
-    if (/scheme|eligib|document|apply|government|loan|subsidy|పథకం|అర్హత|పత్రాలు|దరఖాస్తు/.test(lower)) {
-      const reply =
-        'Verified government scheme records are not connected yet in this frontend preview, so I cannot display real scheme names, eligibility, documents, or official URLs.';
-      setMessages((prev) => [...prev, { id: `a-${Date.now() + 1}`, role: 'assistant', text: reply }]);
-      setPanelState('no_result');
-      setPanelPayload({
-        title: 'No verified scheme source connected yet',
-        message:
-          'SheWorks AI only shows government schemes, eligibility rules, documents, and official links from verified source records. Use the optional DEMO DATA layout preview below if you want to inspect the panel UI states.',
-      });
-      return;
-    }
-
-    // 4. Fallback honest no_result
-    const reply =
-      'I can currently preview existing starter business categories, the daily summary review form, or empty/state layouts. Try asking about "business ideas", "pickles", "tailoring", "snacks", or "daily summary".';
-    setMessages((prev) => [...prev, { id: `a-${Date.now() + 1}`, role: 'assistant', text: reply }]);
-    setPanelState('no_result');
+    setPanelState('eligibility_checklist');
     setPanelPayload({
-      title: 'No matching preview content',
-      message:
-        'Try asking about business ideas, pickles, tailoring, snacks, or daily summary — or ask about government schemes to see the honest empty/no-result handling.',
+      schemeId,
+      schemeName: res.evaluation.schemeName,
+      source: res.evaluation.source,
+      evaluation: res.evaluation,
+      criteria: res.evaluation.criteriaResults,
     });
   };
 
-  // Optional DEMO DATA state switcher for layout testing only
-  const openDemoState = (state) => {
-    setVoiceNotice('');
-    if (state === 'empty') {
-      setPanelState('empty');
-      setPanelPayload({});
+  const handleOpenDocuments = async () => {
+    const schemeId = panelPayload?.selectedScheme?.id || activeSchemeId;
+    if (!schemeId) return;
+    const res = await fetchSchemeDocuments(schemeId);
+    if (!res.ok) {
+      setNotice(res.message);
       return;
     }
-    if (state === 'loading') {
-      setPanelState('loading');
-      setPanelPayload({ isDemo: true, message: 'Previewing loading state...' });
-      return;
-    }
-    if (state === 'no_result') {
-      setPanelState('no_result');
-      setPanelPayload({ isDemo: true });
-      return;
-    }
-    if (state === 'error') {
-      setPanelState('error');
-      setPanelPayload({
-        isDemo: true,
-        title: 'Preview error state',
-        message: 'Example of how connection or source errors are presented safely.',
-      });
-      return;
-    }
-    if (state === 'business_recommendations') {
-      setPanelState('business_recommendations');
-      setPanelPayload({
-        recommendations: getStarterBusinessRecommendations({ query: 'business ideas' }),
-        queryLabel: 'Demo preview',
-      });
-      return;
-    }
-    if (state === 'scheme_results') {
-      setPanelState('scheme_results');
-      setPanelPayload({ isDemo: true, schemes: [DEMO_SCHEME] });
-      return;
-    }
-    if (state === 'scheme_details') {
-      setPanelState('scheme_details');
-      setPanelPayload({ isDemo: true, selectedScheme: DEMO_SCHEME });
-      return;
-    }
-    if (state === 'eligibility_checklist') {
-      setPanelState('eligibility_checklist');
-      setPanelPayload({ isDemo: true, source: DEMO_SCHEME.source, criteria });
-      return;
-    }
-    if (state === 'document_checklist') {
-      setPanelState('document_checklist');
-      setPanelPayload({ isDemo: true, source: DEMO_SCHEME.source, documents });
-      return;
-    }
-    if (state === 'application_instructions') {
-      setPanelState('application_instructions');
-      setPanelPayload({ isDemo: true, source: DEMO_SCHEME.source, steps: DEMO_STEPS });
-    }
+    const savedMap = docStatusesByScheme[schemeId] || {};
+    setPanelState('document_checklist');
+    setPanelPayload({
+      schemeId,
+      schemeName: res.schemeName,
+      source: res.source,
+      documents: res.documents.map((d) => ({ ...d, status: savedMap[d.id] || d.status })),
+    });
   };
 
-  const handleCriterionChange = (id, updated) => {
-    setCriteria((prev) => {
-      const next = prev.map((c) => (c.id === id ? updated : c));
-      if (panelState === 'eligibility_checklist') {
-        setPanelPayload((p) => ({ ...p, criteria: next }));
-      }
-      return next;
+  const handleOpenSteps = async () => {
+    const schemeId = panelPayload?.selectedScheme?.id || activeSchemeId;
+    if (!schemeId) return;
+    const res = await fetchSchemeSteps(schemeId);
+    if (!res.ok) {
+      setNotice(res.message);
+      return;
+    }
+    setPanelState('application_instructions');
+    setPanelPayload({
+      schemeId,
+      schemeName: res.schemeName,
+      source: res.source,
+      steps: res.steps,
     });
+  };
+
+  const handleCriterionChange = async (id, updated) => {
+    const schemeId = panelPayload?.schemeId || activeSchemeId;
+    if (!schemeId) return;
+    const nextAnswers = { ...eligibilityAnswers, [id]: updated.value };
+    setEligibilityAnswers(nextAnswers);
+    const res = await evaluateSchemeEligibilityApi(schemeId, nextAnswers);
+    if (!res.ok) {
+      setNotice(res.message);
+      return;
+    }
+    setPanelPayload((p) => ({
+      ...p,
+      evaluation: res.evaluation,
+      criteria: res.evaluation.criteriaResults,
+    }));
+    if (user && accessToken) {
+      saveSchemeProgressApi(accessToken, schemeId, {
+        activeStatus: 'checking_eligibility',
+        eligibilityAnswers: nextAnswers,
+      }).catch(() => {});
+    }
   };
 
   const handleDocumentStatusChange = (id, status) => {
-    setDocuments((prev) => {
-      const next = prev.map((d) => (d.id === id ? { ...d, status } : d));
-      if (panelState === 'document_checklist') {
-        setPanelPayload((p) => ({ ...p, documents: next }));
+    const schemeId = panelPayload?.schemeId || activeSchemeId;
+    setPanelPayload((p) => ({
+      ...p,
+      documents: (p.documents || []).map((d) => (d.id === id ? { ...d, status } : d)),
+    }));
+    if (schemeId) {
+      setDocStatusesByScheme((prev) => ({
+        ...prev,
+        [schemeId]: { ...(prev[schemeId] || {}), [id]: status },
+      }));
+      if (user && accessToken) {
+        saveDocumentProgressApi(accessToken, { schemeId, documentId: id, status }).catch(() => {});
       }
-      return next;
-    });
+    }
   };
 
-  const meta = STATUS_META[voiceState] || STATUS_META.idle;
+  const statusPillColor = {
+    idle: 'bg-sage-100 text-sage-700',
+    requesting_permission: 'bg-ochre-100 text-ochre-500',
+    connecting: 'bg-ochre-100 text-ochre-500',
+    listening: 'bg-sage-100 text-sage-700',
+    speech_detected: 'bg-peach-100 text-peach-600',
+    processing: 'bg-ochre-100 text-ochre-500',
+    assistant_speaking: 'bg-sage-600 text-white',
+    interrupted: 'bg-peach-100 text-peach-600',
+    reconnecting: 'bg-ochre-100 text-ochre-500',
+    error: 'bg-peach-100 text-peach-600',
+  }[session.state];
+
+  const isWaveActive =
+    session.state === VOICE_STATES.LISTENING ||
+    session.state === VOICE_STATES.SPEECH_DETECTED ||
+    session.state === VOICE_STATES.ASSISTANT_SPEAKING;
 
   return (
     <div className="min-h-screen bg-cream-100 paper-grain text-ink flex flex-col">
-      {/* Minimal Top Bar (replaces full global Navbar & Footer on /assistant) */}
+      {/* Minimal Top Bar */}
       <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-100/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link
-            to="/"
-            className="focus:outline-none focus:ring-2 focus:ring-sage-400 rounded-xl"
-            aria-label="SheWorks AI Home"
-          >
+          <Link to="/" aria-label="SheWorks AI Home" className="rounded-xl focus:outline-none focus:ring-2 focus:ring-sage-400">
             <BrandMark size="sm" />
           </Link>
 
@@ -403,7 +624,7 @@ export default function AssistantPage() {
             <button
               type="button"
               onClick={handleNewConversation}
-              className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft shadow-sm hover:bg-peach-50 hover:text-ink transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft shadow-sm hover:bg-peach-50 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New conversation</span>
@@ -416,7 +637,6 @@ export default function AssistantPage() {
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
-                aria-label="Open navigation menu"
                 className="inline-flex items-center gap-1.5 rounded-full border border-cream-300 bg-white px-3.5 py-2 text-xs font-semibold text-ink shadow-sm hover:bg-sage-50 transition-colors"
               >
                 {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -450,168 +670,177 @@ export default function AssistantPage() {
         </div>
       </header>
 
-      {/* Main Voice-First Focus Column */}
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10 space-y-6">
-        {/* Voice Stage Card */}
-        <section className="relative overflow-hidden rounded-[2rem] border border-cream-300/90 bg-gradient-to-b from-cream-50 via-[#FCF8EF] to-[#F7F1E5] shadow-soft px-5 py-8 sm:px-8 sm:py-10 text-center">
-          <MugguCorner className="pointer-events-none absolute top-1 left-1 w-16 h-16 sm:w-24 sm:h-24 opacity-60" />
-          <MugguCorner
-            flipX
-            className="pointer-events-none absolute top-1 right-1 w-16 h-16 sm:w-24 sm:h-24 opacity-60"
-          />
+      {/* Live Voice Hero + Dynamic Visual Workspace */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+        <section className="relative overflow-hidden rounded-[2rem] border border-cream-300/90 bg-gradient-to-b from-cream-50 via-[#FCF8EF] to-[#F7F1E5] shadow-soft px-5 py-7 sm:px-8 sm:py-9 text-center">
+          <MugguCorner className="pointer-events-none absolute top-1 left-1 w-16 h-16 sm:w-24 sm:h-24 opacity-55" />
+          <MugguCorner flipX className="pointer-events-none absolute top-1 right-1 w-16 h-16 sm:w-24 sm:h-24 opacity-55" />
 
           <div className="relative z-10 flex flex-col items-center">
             <BrandMark size="md" showTagline className="items-center" />
 
-            {/* Automatic Multilingual Detection Status (no manual selection required) */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {/* Subtle Language Status Pill */}
+            <div className="mt-4">
               {isManualOverride ? (
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-peach-200 bg-peach-50/90 px-4 py-1.5 text-xs font-semibold text-peach-600 shadow-sm">
-                  <Languages className="h-3.5 w-3.5 shrink-0" />
-                  <span>Manual override: {getLocaleLabel(languagePreference.overrideLocale)}</span>
-                  <button
-                    type="button"
-                    onClick={setAutoMode}
-                    className="underline hover:text-ink transition-colors"
-                  >
-                    Use Auto
+                <span className="inline-flex items-center gap-2 rounded-full border border-peach-200 bg-peach-50 px-3.5 py-1 text-xs font-semibold text-peach-600">
+                  <Languages className="h-3.5 w-3.5" />
+                  <span>{getLocaleLabel(languagePreference.overrideLocale)}</span>
+                  <button type="button" onClick={setAutoMode} className="underline">
+                    Auto
                   </button>
-                </div>
+                </span>
               ) : (
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-sage-200 bg-white/90 px-4 py-1.5 text-xs font-semibold text-sage-700 shadow-sm">
-                  <Languages className="h-3.5 w-3.5 shrink-0" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sage-200 bg-white/90 px-3.5 py-1 text-xs font-medium text-sage-700">
+                  <Languages className="h-3.5 w-3.5" />
                   <span>
                     {languageContext.activeLocale
-                      ? `Detected: ${getLocaleLabel(languageContext.activeLocale)}`
-                      : 'Automatic language detection (default)'}
+                      ? getLocaleLabel(languageContext.activeLocale)
+                      : 'Auto-detect language'}
                   </span>
-                  <span className="text-ink-subtle font-normal">•</span>
-                  <Link to="/settings" className="text-ink-muted hover:text-sage-700 underline">
-                    Override in Settings
-                  </Link>
-                </div>
+                </span>
               )}
             </div>
 
-            {/* Voice State Pill */}
-            <div className="mt-6">
-              <span className={`pill-badge ${meta.pill}`}>
-                <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
-                <span>{meta.label}</span>
+            {/* Live State Pill */}
+            <div className="mt-5">
+              <span className={`pill-badge ${statusPillColor} font-telugu`}>
+                {t.statusLabels[session.state] || session.state}
               </span>
             </div>
 
-            {/* Central Mic + Waveform */}
-            <div className="mt-4 flex items-center justify-center gap-5 sm:gap-8">
-              <div
-                className={
-                  voiceState === 'listening' || voiceState === 'speaking'
-                    ? 'opacity-100 transition-opacity'
-                    : 'opacity-40 transition-opacity'
-                }
-              >
+            {/* Central Live Voice Orb */}
+            <div className="mt-4 flex items-center justify-center gap-5 sm:gap-9">
+              <div className={isWaveActive ? 'opacity-100 transition-opacity' : 'opacity-30 transition-opacity'}>
                 <AudioWave variant="sage" compact barWidth={4} />
               </div>
 
               <button
                 type="button"
-                onClick={handleMicClick}
-                aria-label="Voice microphone control (frontend preview)"
+                onClick={handleMainOrbClick}
+                aria-label={session.active ? t.endSession : t.startLive}
                 className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full text-white shadow-lift transition-all focus:outline-none focus:ring-4 focus:ring-sage-200 ${
-                  voiceState === 'listening'
-                    ? 'bg-peach-500 hover:bg-peach-600'
+                  session.state === VOICE_STATES.SPEECH_DETECTED
+                    ? 'bg-peach-500 scale-105'
+                    : session.active
+                    ? 'bg-sage-600 hover:bg-sage-700'
                     : 'bg-sage-600 hover:bg-sage-700 hover:scale-105'
                 }`}
               >
-                {voiceState === 'processing' ? (
+                {(session.state === VOICE_STATES.LISTENING ||
+                  session.state === VOICE_STATES.SPEECH_DETECTED) && (
+                  <span className="absolute inset-0 rounded-full border-4 border-sage-300/70 animate-ping opacity-45" />
+                )}
+                {session.state === VOICE_STATES.PROCESSING ||
+                session.state === VOICE_STATES.CONNECTING ||
+                session.state === VOICE_STATES.REQUESTING_PERMISSION ? (
                   <Loader2 className="h-10 w-10 animate-spin" />
-                ) : voiceState === 'speaking' ? (
-                  <Volume2 className="h-10 w-10" />
+                ) : session.state === VOICE_STATES.ASSISTANT_SPEAKING ? (
+                  <VolumeX className="h-10 w-10" />
                 ) : (
                   <Mic className="h-10 w-10" />
                 )}
               </button>
 
-              <div
-                className={
-                  voiceState === 'listening' || voiceState === 'speaking'
-                    ? 'opacity-100 transition-opacity'
-                    : 'opacity-40 transition-opacity'
-                }
-              >
+              <div className={isWaveActive ? 'opacity-100 transition-opacity' : 'opacity-30 transition-opacity'}>
                 <AudioWave variant="peach" compact barWidth={4} />
               </div>
             </div>
 
-            <p className="mt-4 text-xs text-ink-muted max-w-md">
-              Just speak or type naturally in your preferred language — no manual selection needed.
-              Live Sarvam Saaras v4 detection and verified Bulbul TTS playback connect with the
-              backend in the next milestone.
-            </p>
+            {/* Minimal Session Controls */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {session.active && (
+                <>
+                  {session.state === VOICE_STATES.ASSISTANT_SPEAKING && (
+                    <button
+                      type="button"
+                      onClick={handleInterrupt}
+                      className="btn-secondary py-2 px-4 text-xs"
+                    >
+                      <VolumeX className="h-3.5 w-3.5" />
+                      <span>{t.interrupt}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={endLiveSession}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-peach-300 bg-peach-50 px-4 py-2 text-xs font-bold text-peach-600 hover:bg-peach-100 transition-colors"
+                  >
+                    <PhoneOff className="h-3.5 w-3.5" />
+                    <span>{t.endSession}</span>
+                  </button>
+                </>
+              )}
+              {!session.active && lastFailedTurn && (
+                <button
+                  type="button"
+                  onClick={() => executeChatTurn(lastFailedTurn)}
+                  className="btn-secondary py-2 px-4 text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Retry
+                </button>
+              )}
+            </div>
 
-            {voiceNotice && (
-              <div
-                role="alert"
-                className="mt-4 flex items-start gap-2 rounded-2xl border border-peach-200 bg-peach-50 px-4 py-3 text-left text-xs text-peach-600 max-w-lg"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{voiceNotice}</span>
+            {/* Subtle secondary transcript & spoken response line (NOT chat bubbles!) */}
+            {(lastUserTranscript || lastAssistantReply) && (
+              <div className="mt-5 w-full max-w-2xl rounded-2xl bg-white/75 border border-cream-200 px-4 py-3 text-left space-y-1.5">
+                {lastUserTranscript && (
+                  <p className="text-xs text-ink-muted font-telugu">
+                    <span className="font-semibold text-ink-soft">You:</span> {lastUserTranscript}
+                  </p>
+                )}
+                {lastAssistantReply && (
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-xs sm:text-sm text-ink font-telugu leading-relaxed">
+                      {lastAssistantReply}
+                    </p>
+                    {languageContext.activeLocale && capabilities.sarvamConfigured && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const c = new AbortController();
+                          abortRef.current = c;
+                          playSpeech(lastAssistantReply, languageContext.activeLocale, c.signal);
+                        }}
+                        className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-sage-700 hover:underline"
+                        aria-label="Replay spoken answer"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Conversation Transcript (shown once user starts a turn) */}
-            {messages.length > 0 && (
-              <div className="mt-6 w-full max-w-2xl space-y-2.5 text-left border-t border-cream-300/70 pt-5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  Conversation Transcript
-                </p>
-                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-                  {messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-                    >
-                      <p
-                        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm font-telugu ${
-                          m.role === 'user'
-                            ? 'bg-sage-600 text-white rounded-br-sm'
-                            : 'bg-white border border-cream-300 text-ink rounded-bl-sm'
-                        }`}
-                      >
-                        {m.text}
-                      </p>
-                      {m.meta && (
-                        <span className="mt-1 px-1 text-[10px] font-medium text-ink-subtle">
-                          {m.meta}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
+            {notice && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-2xl border border-peach-200 bg-peach-50 px-4 py-2.5 text-left text-xs text-peach-600 max-w-lg"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{notice}</span>
               </div>
             )}
 
             {/* Text Input Fallback */}
-            <form
-              onSubmit={handleSendText}
-              className="mt-6 flex w-full max-w-2xl gap-2"
-            >
+            <form onSubmit={handleSendText} className="mt-5 flex w-full max-w-2xl gap-2">
               <label htmlFor="assistant-input" className="sr-only">
-                Type a question for SheWorks AI
+                Type a message
               </label>
               <input
                 id="assistant-input"
                 type="text"
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder={getPromptPlaceholder()}
-                className="flex-1 rounded-2xl border border-cream-300 bg-white px-4 py-3 text-sm text-ink placeholder:text-ink-subtle shadow-sm focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200 font-telugu"
+                placeholder={t.textPlaceholder}
+                className="flex-1 rounded-2xl border border-cream-300 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle shadow-sm focus:border-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-200 font-telugu"
               />
               <button
                 type="submit"
                 disabled={!textInput.trim()}
-                aria-label="Send question"
-                className="btn-primary px-5 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Send message"
+                className="btn-primary px-4 py-2.5 disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -619,92 +848,24 @@ export default function AssistantPage() {
           </div>
         </section>
 
-        {/* Dynamic Answer Panel (STRICTLY EMPTY on initial load) */}
+        {/* Dynamic Visual Workspace (starts empty; updates automatically with voice/text) */}
         <DynamicAnswerPanel
           panelState={panelState}
           payload={panelPayload}
-          onSelectScheme={() => openDemoState('scheme_details')}
-          onBackToSchemes={() => openDemoState('scheme_results')}
-          onOpenEligibility={() => openDemoState('eligibility_checklist')}
-          onOpenDocuments={() => openDemoState('document_checklist')}
-          onOpenSteps={() => openDemoState('application_instructions')}
+          activeLanguage={activeLanguage}
+          onSelectScheme={handleSelectScheme}
+          onBackToSchemes={() => setPanelState('empty')}
+          onOpenEligibility={handleOpenEligibility}
+          onOpenDocuments={handleOpenDocuments}
+          onOpenSteps={handleOpenSteps}
           onCriterionChange={handleCriterionChange}
           onDocumentStatusChange={handleDocumentStatusChange}
           onClearDraft={() => {
             setPanelState('empty');
             setPanelPayload({});
           }}
-          onRetry={() => openDemoState('empty')}
+          onRetry={lastFailedTurn ? () => executeChatTurn(lastFailedTurn) : undefined}
         />
-
-        {/* Subtle Developer / Reviewer Layout State Preview Toggle */}
-        <div className="pt-2 text-center">
-          <button
-            type="button"
-            onClick={() => setShowDemoControls((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink transition-colors"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>
-              {showDemoControls
-                ? 'Hide panel state preview controls'
-                : 'Preview Dynamic Answer Panel states (DEMO DATA)'}
-            </span>
-          </button>
-
-          {showDemoControls && (
-            <div className="mt-3 rounded-2xl border border-dashed border-cream-400 bg-white/75 p-4 space-y-2.5 animate-fade-up">
-              <p className="text-[11px] text-ink-muted">
-                <strong>DEMO DATA layout checks only</strong> — switches panel UI states without
-                displaying real government schemes or faking AI responses.
-              </p>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {[
-                  ['empty', 'Empty'],
-                  ['business_recommendations', 'Business Ideas'],
-                  ['scheme_results', 'Scheme Results (Demo)'],
-                  ['scheme_details', 'Scheme Details (Demo)'],
-                  ['eligibility_checklist', 'Eligibility (Demo)'],
-                  ['document_checklist', 'Documents (Demo)'],
-                  ['application_instructions', 'App Steps (Demo)'],
-                  ['loading', 'Loading'],
-                  ['no_result', 'No Result'],
-                  ['error', 'Error'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => openDemoState(key)}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
-                      panelState === key
-                        ? 'border-sage-600 bg-sage-600 text-white'
-                        : 'border-cream-300 bg-cream-50 text-ink-soft hover:bg-peach-50'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap justify-center gap-1.5 pt-2 border-t border-cream-200">
-                <span className="text-[11px] text-ink-muted self-center mr-1">Mic indicator:</span>
-                {['idle', 'listening', 'processing', 'speaking', 'error'].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setVoiceState(st)}
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
-                      voiceState === st
-                        ? 'border-peach-400 bg-peach-100 text-peach-600'
-                        : 'border-cream-300 bg-white text-ink-muted'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
       </main>
     </div>
   );

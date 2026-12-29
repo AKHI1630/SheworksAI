@@ -67,6 +67,42 @@ export const LOCALE_METADATA = {
     nativeLabel: 'ಕನ್ನಡ',
     ttsVerified: false,
   },
+  'ml-IN': {
+    code: 'ml-IN',
+    label: 'Malayalam',
+    nativeLabel: 'മലയാളം',
+    ttsVerified: false,
+  },
+  'mr-IN': {
+    code: 'mr-IN',
+    label: 'Marathi',
+    nativeLabel: 'मराठी',
+    ttsVerified: false,
+  },
+  'bn-IN': {
+    code: 'bn-IN',
+    label: 'Bengali',
+    nativeLabel: 'বাংলা',
+    ttsVerified: false,
+  },
+  'gu-IN': {
+    code: 'gu-IN',
+    label: 'Gujarati',
+    nativeLabel: 'ગુજરાતી',
+    ttsVerified: false,
+  },
+  'pa-IN': {
+    code: 'pa-IN',
+    label: 'Punjabi',
+    nativeLabel: 'ਪੰਜਾਬੀ',
+    ttsVerified: false,
+  },
+  'od-IN': {
+    code: 'od-IN',
+    label: 'Odia',
+    nativeLabel: 'ଓଡ଼ିଆ',
+    ttsVerified: false,
+  },
 };
 
 export const MANUAL_OVERRIDE_OPTIONS = [

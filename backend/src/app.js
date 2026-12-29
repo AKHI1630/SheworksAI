@@ -1,17 +1,19 @@
 import express from 'express';
 import cors from 'cors';
+import { createRateLimiter } from './middleware/rateLimit.js';
+import { createVoiceRouter } from './routes/voiceRoutes.js';
+import { createAssistantRouter } from './routes/assistantRoutes.js';
+import { createSchemeRouter } from './routes/schemeRoutes.js';
+import { createMemoryRouter } from './routes/memoryRoutes.js';
 
 export function createApp(config) {
   const app = express();
 
-  // Basic hardening: remove framework fingerprint header
   app.disable('x-powered-by');
 
-  // Restrict CORS strictly to configured frontend origin(s)
   app.use(
     cors({
       origin(origin, callback) {
-        // Allow non-browser clients (curl, server health probes) with no Origin header
         if (!origin) return callback(null, true);
         if (config.allowedOrigins.includes(origin)) return callback(null, true);
 
@@ -27,11 +29,10 @@ export function createApp(config) {
     })
   );
 
-  // Request body size limits
   app.use(express.json({ limit: config.jsonLimit }));
   app.use(express.urlencoded({ extended: false, limit: config.jsonLimit }));
 
-  // Minimal health check (never returns API keys or sensitive environment details)
+  // Health endpoint (never exposes secrets)
   app.get('/api/health', (_req, res) => {
     res.status(200).json({
       status: 'ok',
@@ -39,13 +40,29 @@ export function createApp(config) {
       environment: config.nodeEnv,
       timestamp: new Date().toISOString(),
       integrations: {
-        sarvam: 'not_connected',
-        gemini: 'not_connected',
+        sarvam: config.providerKeysPresent.sarvam ? 'configured' : 'not_configured',
+        gemini: config.providerKeysPresent.gemini ? 'configured' : 'not_configured',
+        supabase: config.providerKeysPresent.supabase ? 'configured' : 'not_configured',
+      },
+      models: {
+        stt: config.sarvam.sttModel,
+        tts: config.sarvam.ttsModel,
+        gemini: config.gemini.model,
       },
     });
   });
 
-  // 404 handler for unknown routes
+  // Rate-limited API routes for free-tier protection
+  const apiRateLimit = createRateLimiter({
+    maxPerMinute: config.limits.rateLimitPerMinute,
+    keyPrefix: 'ai',
+  });
+  app.use('/api/voice', apiRateLimit, createVoiceRouter(config));
+  app.use('/api/assistant', apiRateLimit, createAssistantRouter(config));
+  app.use('/api/schemes', apiRateLimit, createSchemeRouter());
+  app.use('/api/memory', apiRateLimit, createMemoryRouter(config));
+
+  // 404 fallback
   app.use((_req, res) => {
     res.status(404).json({
       status: 'error',
@@ -54,7 +71,7 @@ export function createApp(config) {
     });
   });
 
-  // Centralized error handler (never leaks secrets or stack traces in responses)
+  // Centralized safe error handler
   app.use((err, _req, res, _next) => {
     if (err?.type === 'entity.too.large') {
       return res.status(413).json({
@@ -79,7 +96,6 @@ export function createApp(config) {
         ? 'An unexpected server error occurred.'
         : err?.message || 'Request could not be processed.';
 
-    // Log safe error metadata only (no request body, headers, or env secrets)
     if (status >= 500) {
       console.error(`[backend-error] ${code} (HTTP ${status}): ${err?.name || 'Error'}`);
     }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckSquare, Square, HelpCircle } from 'lucide-react';
 import { OfficialSourceMeta } from './OfficialSourceMeta';
+import { getWorkspaceStrings } from '../../utils/workspaceStrings';
 
 const DOC_STATUS_STYLES = {
   have: 'bg-sage-100 text-sage-700 border-sage-200',
@@ -12,24 +13,50 @@ const DOC_STATUS_STYLES = {
  * Source-grounded document checklist kept strictly separate from eligibility.
  * Profile fields and business financial records must NOT imply document possession.
  */
-export function DocumentChecklist({ documents = [], source, onToggleStatus, isDemo = false }) {
+export function DocumentChecklist({
+  documents = [],
+  source,
+  onToggleStatus,
+  isDemo = false,
+  activeLanguage = 'en-IN',
+}) {
+  const t = getWorkspaceStrings(activeLanguage);
+  const haveCount = documents.filter((d) => d.status === 'have').length;
+  const missingDocs = documents.filter((d) => d.status !== 'have');
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-bold text-ink">Document Checklist</h3>
+          <h3 className="text-xl font-bold text-ink">{t.headings.documents}</h3>
           <p className="text-xs text-ink-muted">
-            Separate from eligibility — mark only documents you actually have.
+            {documents.length > 0
+              ? t.docProgress(haveCount, documents.length)
+              : 'Separate from eligibility — mark only documents you actually have.'}
           </p>
         </div>
-        {isDemo && (
-          <span className="pill-badge bg-ochre-100 text-ochre-500 border border-ochre-200">
-            DEMO DATA
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {documents.length > 0 && (
+            <span className="pill-badge bg-sage-100 text-sage-700">
+              {haveCount} / {documents.length}
+            </span>
+          )}
+          {isDemo && (
+            <span className="pill-badge bg-ochre-100 text-ochre-500 border border-ochre-200">
+              DEMO DATA
+            </span>
+          )}
+        </div>
       </div>
 
       <OfficialSourceMeta source={source} compact />
+
+      {missingDocs.length > 0 && documents.length > 0 && (
+        <div className="rounded-2xl border border-peach-200 bg-peach-50/70 px-3.5 py-2.5 text-xs text-ink-soft">
+          <strong className="text-peach-600">{t.missing}:</strong>{' '}
+          {missingDocs.map((d) => d.name).join(', ')}
+        </div>
+      )}
 
       {documents.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-cream-400 bg-cream-50 p-4 text-xs text-ink-muted">
@@ -81,9 +108,9 @@ export function DocumentChecklist({ documents = [], source, onToggleStatus, isDe
                     DOC_STATUS_STYLES[status] || DOC_STATUS_STYLES.unclear
                   }`}
                 >
-                  <option value="have">Have</option>
-                  <option value="need">Still need</option>
-                  <option value="unclear">Requirement unclear</option>
+                  <option value="have">{t.docStatus.have}</option>
+                  <option value="need">{t.docStatus.need}</option>
+                  <option value="unclear">{t.docStatus.unclear}</option>
                 </select>
               </li>
             );

@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { User, Languages, MapPin, CheckCircle2, Info, Sparkles } from 'lucide-react';
+import { User, Languages, MapPin, CheckCircle2, Info, Sparkles, Download, Trash2 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { useAuth } from '../context/AuthContext';
 import { useLanguagePreference } from '../context/LanguageContext';
+import {
+  deleteAccountDataApi,
+  exportAccountDataApi,
+  saveMemoryProfile,
+} from '../services/memoryApi';
 import {
   LANGUAGE_MODES,
   MANUAL_OVERRIDE_OPTIONS,
@@ -10,20 +16,73 @@ import {
 import heroEntrepreneur from '../assets/hero-entrepreneur.png';
 
 export default function SettingsPage() {
+  const { user, accessToken } = useAuth();
   const { languagePreference, setAutoMode, setManualOverride } = useLanguagePreference();
   const [name, setName] = useState('Lakshmi Devi');
   const [village, setVillage] = useState('Tenali, Guntur District');
   const [business, setBusiness] = useState('Lakshmi Homemade Pickles & Snacks');
   const [saved, setSaved] = useState(false);
+  const [privacyNotice, setPrivacyNotice] = useState('');
 
   const selectedLabel =
     languagePreference.mode === LANGUAGE_MODES.AUTO
       ? 'Automatic detection (default)'
       : `Manual override: ${getLocaleLabel(languagePreference.overrideLocale)}`;
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (user && accessToken) {
+      const res = await saveMemoryProfile(accessToken, {
+        preferredName: name,
+        location: village,
+        languagePreference:
+          languagePreference.mode === LANGUAGE_MODES.AUTO
+            ? 'auto'
+            : languagePreference.overrideLocale,
+        businessGoals: business,
+      });
+      setPrivacyNotice(res.ok ? 'Profile saved to your account.' : res.message);
+    }
     setSaved(true);
+  };
+
+  const handleExport = async () => {
+    if (!user || !accessToken) {
+      setPrivacyNotice(
+        'Currently running in guest mode: your data lives only in local application state and is not stored in a cloud database yet.'
+      );
+      return;
+    }
+    const res = await exportAccountDataApi(accessToken);
+    if (!res.ok) {
+      setPrivacyNotice(res.message);
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sheworks-ai-my-data.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setPrivacyNotice('Exported your saved Business Growth Memory as JSON.');
+  };
+
+  const handleDeleteData = async () => {
+    if (!user || !accessToken) {
+      setPrivacyNotice(
+        'Currently running in guest mode: refreshing the page automatically clears local session changes.'
+      );
+      return;
+    }
+    const confirmed = window.confirm(
+      'Permanently delete ALL saved SheWorks AI profiles, daily summaries, scheme progress, document statuses, and growth actions for your account?'
+    );
+    if (!confirmed) return;
+    const res = await deleteAccountDataApi(accessToken);
+    setPrivacyNotice(
+      res.ok ? 'All saved business memory has been deleted.' : res.message
+    );
   };
 
   return (
@@ -221,12 +280,37 @@ export default function SettingsPage() {
             <div className="flex items-start gap-2.5 rounded-2xl border border-sage-200 bg-sage-50 p-4 text-xs text-sage-700 animate-fade-up">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                Preview updated for <strong>{name}</strong> with language setting:{' '}
-                <strong>{selectedLabel}</strong>. Live Saaras v4 detection and Bulbul TTS
-                verification activate once the backend is connected.
+                Preferences updated for <strong>{name}</strong> ({selectedLabel}).
+                {user
+                  ? ' Synced with your account.'
+                  : ' Stored in local application state only and may not survive a page refresh.'}
               </span>
             </div>
           )}
+
+          {/* Privacy Controls: Export & Delete Saved Memory */}
+          <div className="pt-4 border-t border-cream-200 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Privacy &amp; Data Controls
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={handleExport} className="btn-secondary py-2 px-4 text-xs">
+                <Download className="h-3.5 w-3.5" />
+                <span>Export My Data</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteData}
+                className="inline-flex items-center gap-1.5 rounded-full border border-peach-300 bg-peach-50 px-4 py-2 text-xs font-semibold text-peach-600 hover:bg-peach-100 transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete Saved Data</span>
+              </button>
+            </div>
+            {privacyNotice && (
+              <p className="text-xs text-ink-soft">{privacyNotice}</p>
+            )}
+          </div>
         </section>
       </form>
     </div>

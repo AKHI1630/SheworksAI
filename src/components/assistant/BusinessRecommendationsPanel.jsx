@@ -11,16 +11,23 @@ const CATEGORY_IMAGES = {
   snacks: womanSnacks,
 };
 
+import { getWorkspaceStrings } from '../../utils/workspaceStrings';
+
 /**
  * Reusable business recommendation results component designed to render
  * inside the Voice Assistant Dynamic Answer Panel (and reusable on /start).
  */
-export function BusinessRecommendationsPanel({ recommendations = [], queryLabel = '' }) {
+export function BusinessRecommendationsPanel({
+  recommendations = [],
+  queryLabel = '',
+  activeLanguage = 'en-IN',
+}) {
+  const t = getWorkspaceStrings(activeLanguage);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-xl font-bold text-ink">Starter Business Ideas</h3>
+          <h3 className="text-xl font-bold text-ink font-telugu">{t.headings.businessIdeas}</h3>
           <p className="text-xs text-ink-muted">
             {queryLabel
               ? `Matched from existing categories for: “${queryLabel}”`
@@ -77,6 +84,17 @@ export function BusinessRecommendationsPanel({ recommendations = [], queryLabel 
                 </div>
               </div>
 
+              {cat.highlights?.length > 0 && (
+                <ul className="mt-3 space-y-1 text-[11px] text-ink-soft">
+                  {cat.highlights.map((step) => (
+                    <li key={step} className="flex items-start gap-1.5">
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-sage-500" />
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               {cat.matchReasons?.length > 0 && (
                 <p className="mt-3 text-[11px] font-medium text-sage-700">
                   • {cat.matchReasons[0]}
@@ -90,8 +108,9 @@ export function BusinessRecommendationsPanel({ recommendations = [], queryLabel 
       <div className="flex items-start gap-2 rounded-2xl bg-cream-50 border border-cream-200 px-3.5 py-2.5 text-[11px] text-ink-muted">
         <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-subtle" />
         <span>
-          Indicative ranges from existing starter categories only — costs and profits are not
-          guaranteed. Personalized Gemini recommendations will connect in a later milestone.
+          <strong>Assumptions & risks:</strong> Indicative ranges from curated SheWorks starter
+          categories only. Local raw-material prices, demand, and costs vary — profits are never
+          guaranteed. Verify costs locally before investing.
         </span>
       </div>
     </div>

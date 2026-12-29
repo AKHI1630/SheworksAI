@@ -143,6 +143,28 @@ export function EligibilityCriterionItem({ criterion, onChange }) {
         </div>
       </div>
 
+      {criterion.reason && (
+        <p className="text-[11px] text-ink-muted">{criterion.reason}</p>
+      )}
+
+      {(criterion.sourceUrl || criterion.sourceTitle) && (
+        <p className="text-[11px] text-ink-subtle">
+          Evidence:{' '}
+          {criterion.sourceUrl ? (
+            <a
+              href={criterion.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-sage-700 underline underline-offset-2 hover:text-sage-600"
+            >
+              {criterion.sourceTitle || criterion.sourceUrl}
+            </a>
+          ) : (
+            <span>{criterion.sourceTitle}</span>
+          )}
+        </p>
+      )}
+
       {caution && (
         <p className="rounded-xl bg-ochre-50/80 border border-ochre-200 px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
           {caution}
