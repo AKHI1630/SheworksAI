@@ -42,7 +42,7 @@ const PILLARS = [
     key: 'RUN',
     telugu: 'నడపండి',
     title: 'Run Daily Business',
-    subtitle: 'Simple daily sales, payments, and expense logs',
+    subtitle: 'Simple daily sales, received money, and expense summaries',
     description:
       'Track what you sold, money received via cash or UPI, and daily supply costs — without confusing ledgers or spreadsheets.',
     to: '/run',
@@ -116,7 +116,7 @@ const BENEFITS = [
   {
     icon: Clock,
     title: 'Saves daily tracking time',
-    description: 'Quick summaries replace scattered paper notes and help remember pending customer payments.',
+    description: 'Quick daily summaries replace scattered paper notes with a clear view of sales, received money, and costs.',
     tone: 'bg-ochre-100 text-ochre-500',
   },
   {
@@ -128,7 +128,7 @@ const BENEFITS = [
   {
     icon: FileText,
     title: 'Ready for monthly summaries',
-    description: 'Organizes business history cleanly for future SHG reviews, family planning, and PDF report exports.',
+    description: 'Organizes business history cleanly for family planning, progress reviews, and future PDF report exports.',
     tone: 'bg-peach-100 text-peach-600',
   },
   {

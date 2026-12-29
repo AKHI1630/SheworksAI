@@ -1,116 +1,88 @@
-export const WEEKLY_PERFORMANCE_DATA = [
-  { day: 'Mon', sales: 1450, expenses: 620, profit: 830 },
-  { day: 'Tue', sales: 1820, expenses: 780, profit: 1040 },
-  { day: 'Wed', sales: 1640, expenses: 590, profit: 1050 },
-  { day: 'Thu', sales: 2150, expenses: 880, profit: 1270 },
-  { day: 'Fri', sales: 2480, expenses: 960, profit: 1520 },
-  { day: 'Sat', sales: 2920, expenses: 1120, profit: 1800 },
-  { day: 'Sun', sales: 2310, expenses: 840, profit: 1470 },
+/**
+ * Sample daily summary records (AI-ready chronological format).
+ *
+ * Notice how each record represents one full day's totals rather than
+ * individual customer transactions:
+ * - date: ISO YYYY-MM-DD
+ * - totalSales: Total sales for the day (₹)
+ * - moneyReceived: Actual money received that day (₹) — distinct from sales
+ * - totalExpenses: Total business expenses for the day (₹)
+ * - notes: Optional short context note
+ *
+ * These sample records intentionally include day-to-day variation so a future
+ * business intelligence engine can detect sales trends, consecutive declines,
+ * expense spikes, and estimated profit shifts.
+ */
+export const INITIAL_DAILY_SUMMARIES = [
+  {
+    id: 'sum-2026-12-23',
+    date: '2026-12-23',
+    totalSales: 1450,
+    moneyReceived: 1300,
+    totalExpenses: 620,
+    notes: 'Regular weekday pickle and spice orders',
+  },
+  {
+    id: 'sum-2026-12-24',
+    date: '2026-12-24',
+    totalSales: 1820,
+    moneyReceived: 1650,
+    totalExpenses: 780,
+    notes: 'Bought fresh gingelly oil and mustard seeds',
+  },
+  {
+    id: 'sum-2026-12-25',
+    date: '2026-12-25',
+    totalSales: 2150,
+    moneyReceived: 1980,
+    totalExpenses: 840,
+    notes: 'Holiday family packs for pickles and snacks',
+  },
+  {
+    id: 'sum-2026-12-26',
+    date: '2026-12-26',
+    totalSales: 2480,
+    moneyReceived: 2260,
+    totalExpenses: 960,
+    notes: 'Strong Saturday demand; packed extra glass jars',
+  },
+  {
+    id: 'sum-2026-12-27',
+    date: '2026-12-27',
+    totalSales: 2310,
+    moneyReceived: 2140,
+    totalExpenses: 810,
+    notes: 'Steady Sunday snack pouches and repeat jar orders',
+  },
+  {
+    id: 'sum-2026-12-28',
+    date: '2026-12-28',
+    totalSales: 1980,
+    moneyReceived: 1820,
+    totalExpenses: 740,
+    notes: 'Lighter Monday sales; restocked kraft pouches',
+  },
+  {
+    id: 'sum-2026-12-29',
+    date: '2026-12-29',
+    totalSales: 1760,
+    moneyReceived: 1620,
+    totalExpenses: 650,
+    notes: 'Quiet mid-week day; focused on mango prep',
+  },
 ];
 
 export const MONTHLY_TREND_DATA = [
   { week: 'Week 1', revenue: 9400, expenses: 4200 },
   { week: 'Week 2', revenue: 11200, expenses: 4800 },
   { week: 'Week 3', revenue: 12650, expenses: 5100 },
-  { week: 'Week 4', revenue: 14770, expenses: 5790 },
+  { week: 'Week 4', revenue: 13950, expenses: 5400 },
 ];
 
 export const CATEGORY_SPLIT_DATA = [
-  { name: 'Avakaya Pickles', share: 48, amount: 7090, color: '#C96B4B' },
-  { name: 'Gongura & Spice Mix', share: 29, amount: 4280, color: '#6E9B8F' },
-  { name: 'Festival Snack Boxes', share: 23, amount: 3400, color: '#D8A14A' },
-];
-
-export const RECENT_ACTIVITIES = [
-  {
-    id: 1,
-    type: 'sale',
-    title: 'Sold 6 jars of Mango Avakaya (500g)',
-    telugu: '6 మామిడి ఆవకాయ జాడీల విక్రయం',
-    time: 'Today, 11:20 AM',
-    amount: '+₹1,800',
-    status: 'Received via UPI',
-  },
-  {
-    id: 2,
-    type: 'expense',
-    title: 'Bought raw mangoes & gingelly oil',
-    telugu: 'పచ్చి మామిడి, నువ్వుల నూనె కొనుగోలు',
-    time: 'Today, 8:45 AM',
-    amount: '-₹840',
-    status: 'Cash paid',
-  },
-  {
-    id: 3,
-    type: 'pending',
-    title: 'Order confirmed for Lakshmi Tailoring group',
-    telugu: 'లక్ష్మి టైలరింగ్ బృందం ఆర్డర్',
-    time: 'Yesterday, 6:10 PM',
-    amount: '₹1,200',
-    status: 'Payment due Friday',
-  },
-  {
-    id: 4,
-    type: 'sale',
-    title: 'Packed 14 pouches of Murukku & Chegodilu',
-    telugu: '14 మురుకులు, చేగోడీల ప్యాకెట్లు',
-    time: 'Yesterday, 3:30 PM',
-    amount: '+₹980',
-    status: 'Received in cash',
-  },
-];
-
-export const DAILY_ENTRIES = [
-  {
-    id: 101,
-    date: '29 Dec 2026',
-    item: 'Avakaya Pickle (1 kg x 3 jars)',
-    category: 'Pickles',
-    sales: 1650,
-    received: 1650,
-    expense: 0,
-    mode: 'UPI',
-  },
-  {
-    id: 102,
-    date: '29 Dec 2026',
-    item: 'Sesame Oil & Mustard Seeds',
-    category: 'Supplies',
-    sales: 0,
-    received: 0,
-    expense: 620,
-    mode: 'Cash',
-  },
-  {
-    id: 103,
-    date: '29 Dec 2026',
-    item: 'Gongura Pickle (250g x 5 jars)',
-    category: 'Pickles',
-    sales: 850,
-    received: 550,
-    expense: 0,
-    mode: 'Partial',
-  },
-  {
-    id: 104,
-    date: '28 Dec 2026',
-    item: 'Glass Jars & Kraft Pouches (20 pcs)',
-    category: 'Packaging',
-    sales: 0,
-    received: 0,
-    expense: 410,
-    mode: 'UPI',
-  },
-  {
-    id: 105,
-    date: '28 Dec 2026',
-    item: 'Karapusa & Chegodilu Combo Packs',
-    category: 'Snacks',
-    sales: 1480,
-    received: 1480,
-    expense: 0,
-    mode: 'Cash',
-  },
+  { name: 'Avakaya Pickles', share: 48, amount: 6700, color: '#C96B4B' },
+  { name: 'Gongura & Spice Mix', share: 29, amount: 4040, color: '#6E9B8F' },
+  { name: 'Festival Snack Boxes', share: 23, amount: 3210, color: '#D8A14A' },
 ];
 
 export const BUSINESS_CATEGORIES = [
@@ -160,30 +132,30 @@ export const GROWTH_INSIGHTS = [
     id: 1,
     tag: 'Peak Demand',
     telugu: 'అధిక డిమాండ్',
-    title: 'Saturday pickle sales average 38% higher than weekdays',
+    title: 'Weekend daily sales peak noticeably higher than mid-week',
     summary:
-      'Based on your sample weekly records, preparing 4 extra jars before Friday evening helps avoid missed weekend orders.',
-    metric: '+38%',
+      'In the sample daily summary records, Saturday sales reach ₹2,480 compared with weekday averages near ₹1,830.',
+    metric: '₹2,480 peak',
     accent: 'peach',
   },
   {
     id: 2,
     tag: 'Cost Awareness',
     telugu: 'ఖర్చు నియంత్రణ',
-    title: 'Packaging represents 14% of your monthly expenses',
+    title: 'Daily expenses stay balanced around 38%–43% of sales',
     summary:
-      'Grouping jar and pouch purchases with nearby women entrepreneurs can reduce unit packaging costs significantly.',
-    metric: '14%',
+      'Tracking total daily expenses alongside daily sales helps spot sudden ingredient or packaging cost increases early.',
+    metric: '39% ratio',
     accent: 'sage',
   },
   {
     id: 3,
-    tag: 'Repeat Buyers',
-    telugu: 'మళ్లీ కొనుగోలు',
-    title: 'Combo snack + pickle packs show stronger basket value',
+    tag: 'Trend Readiness',
+    telugu: 'ధోరణి పరిశీలన',
+    title: 'Chronological daily records support trend checks',
     summary:
-      'Customers ordering 500g avakaya often add small crisp snack packs during festive weeks and family visits.',
-    metric: '₹490 avg',
+      'Structured daily dates, sales, money received, and expenses make it easy for future AI guidance to flag consecutive-day dips.',
+    metric: '7 days sample',
     accent: 'ochre',
   },
 ];
@@ -193,20 +165,22 @@ export const REPORT_SUMMARIES = [
     id: 'dec-2026',
     period: 'December 2026',
     telugu: 'డిసెంబర్ 2026',
-    sales: '₹14,770',
-    expenses: '₹5,790',
-    netProfit: '₹8,980',
-    orders: 42,
-    status: 'Ready to preview',
+    sales: '₹13,950',
+    received: '₹12,770',
+    expenses: '₹5,400',
+    estimatedProfit: '₹8,550',
+    daysLogged: 7,
+    status: 'Sample estimate',
   },
   {
     id: 'nov-2026',
     period: 'November 2026',
     telugu: 'నవంబర్ 2026',
     sales: '₹12,420',
+    received: '₹11,900',
     expenses: '₹4,960',
-    netProfit: '₹7,460',
-    orders: 35,
+    estimatedProfit: '₹7,460',
+    daysLogged: 24,
     status: 'Sample archived',
   },
   {
@@ -214,9 +188,10 @@ export const REPORT_SUMMARIES = [
     period: 'October 2026 (Festive)',
     telugu: 'అక్టోబర్ 2026',
     sales: '₹16,890',
+    received: '₹16,120',
     expenses: '₹6,450',
-    netProfit: '₹10,440',
-    orders: 51,
+    estimatedProfit: '₹10,440',
+    daysLogged: 27,
     status: 'Sample archived',
   },
 ];
@@ -226,18 +201,18 @@ export const LANGUAGE_OPTIONS = [
     id: 'te',
     label: 'తెలుగు (Telugu)',
     subtitle: 'Natural spoken Telugu guidance and labels',
-    sample: '“ఈరోజు మీ వ్యాపారంలో ₹2,500 అమ్మకాలు నమోదయ్యాయి.”',
+    sample: '“ఈరోజు మొత్తం అమ్మకాలు ₹1,760, వచ్చిన మొత్తం ₹1,620, ఖర్చులు ₹650.”',
   },
   {
     id: 'en',
     label: 'English',
     subtitle: 'Clean English menus, summaries, and reports',
-    sample: '“Today your business recorded ₹2,500 in sales.”',
+    sample: '“Today total sales are ₹1,760, money received is ₹1,620, and expenses are ₹650.”',
   },
   {
     id: 'tenglish',
     label: 'Tenglish (Telugu + English)',
     subtitle: 'Everyday Telugu words typed in English script',
-    sample: '“Eeroju mee business lo ₹2,500 sales record ayyayi.”',
+    sample: '“Eeroju total sales ₹1,760, money received ₹1,620, expenses ₹650.”',
   },
 ];

@@ -152,9 +152,9 @@ export default function GrowBusinessPage() {
 
             <div className="mt-5 space-y-2.5">
               {[
-                'Seasonal demand & stocking suggestions',
-                'Simple pricing ideas for new pickle or snack packs',
-                'Gentle reminders for pending customer collections',
+                'Detecting consecutive-day sales declines early',
+                'Highlighting sudden daily expense increases',
+                'Simple estimated profit summaries across weeks',
               ].map((placeholder) => (
                 <div
                   key={placeholder}

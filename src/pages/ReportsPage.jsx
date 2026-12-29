@@ -45,7 +45,7 @@ export default function ReportsPage() {
         badgeClass="bg-slateb-100 text-slateb-600"
         title="Business Reports"
         telugu="నెలవారీ అమ్మకాలు మరియు ఖర్చుల స్పష్టమైన నివేదికలు"
-        description="Review sample monthly performance summaries prepared for easy reading by entrepreneurs, families, and local Self-Help Groups (SHGs)."
+        description="Review sample monthly performance summaries prepared for easy reading by women entrepreneurs and their families."
         illustration={womanSnacks}
         illustrationAlt="Indian woman entrepreneur packing traditional snacks into pouches"
         actions={
@@ -159,7 +159,7 @@ export default function ReportsPage() {
             </div>
             <p>
               Future PDF reports will include your business name, monthly Telugu/English totals,
-              category chart, and pending balance summary.
+              category chart, and estimated profit summary.
             </p>
           </div>
         </div>
@@ -184,18 +184,22 @@ export default function ReportsPage() {
                     <span className="font-bold text-ink">{rep.sales}</span>
                   </div>
                   <div className="flex justify-between">
+                    <span className="text-ink-muted">Money Received</span>
+                    <span className="font-semibold text-ochre-500">{rep.received}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span className="text-ink-muted">Sample Expenses</span>
                     <span className="font-semibold text-peach-600">{rep.expenses}</span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-cream-200">
-                    <span className="font-semibold text-ink">Net Summary</span>
-                    <span className="font-bold text-sage-600">{rep.netProfit}</span>
+                    <span className="font-semibold text-ink">Estimated Profit</span>
+                    <span className="font-bold text-sage-600">{rep.estimatedProfit}</span>
                   </div>
                 </div>
               </div>
 
               <div className="mt-5 flex items-center justify-between text-xs">
-                <span className="text-ink-muted">{rep.orders} orders</span>
+                <span className="text-ink-muted">{rep.daysLogged} days logged</span>
                 <button
                   type="button"
                   onClick={() => setPdfMessage(true)}
