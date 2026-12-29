@@ -196,7 +196,7 @@ export default function LandingPage() {
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3.5">
-                  <Link to="/dashboard" className="btn-primary px-7 py-3.5 text-[15px]">
+                  <Link to="/assistant" className="btn-primary px-7 py-3.5 text-[15px]">
                     <span>Get Started</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -531,7 +531,7 @@ export default function LandingPage() {
             </div>
             <div className="flex flex-wrap gap-3.5 shrink-0">
               <Link
-                to="/dashboard"
+                to="/assistant"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-cream-50 px-7 py-3.5 text-sm font-bold text-ink shadow-soft transition-all hover:bg-white hover:-translate-y-0.5"
               >
                 <span>Get Started</span>

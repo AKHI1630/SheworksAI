@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Menu,
   X,
+  Mic,
   Home,
   LayoutDashboard,
   Sparkles,
@@ -76,8 +77,9 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden lg:flex items-center gap-3">
-          <Link to="/dashboard" className="btn-primary py-2.5 px-5 text-[13px]">
-            Get Started
+          <Link to="/assistant" className="btn-primary py-2.5 px-5 text-[13px]">
+            <Mic className="h-3.5 w-3.5" />
+            <span>Voice Assistant</span>
           </Link>
         </div>
 
@@ -119,8 +121,9 @@ export default function Navbar() {
             })}
           </nav>
           <div className="mt-4">
-            <Link to="/dashboard" className="btn-primary w-full justify-center">
-              Open Dashboard
+            <Link to="/assistant" className="btn-primary w-full justify-center">
+              <Mic className="h-4 w-4" />
+              <span>Voice Assistant</span>
             </Link>
           </div>
         </div>

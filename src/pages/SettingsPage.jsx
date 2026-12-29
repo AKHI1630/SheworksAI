@@ -1,17 +1,25 @@
 import React, { useState } from 'react';
-import { User, Languages, MapPin, CheckCircle2, Info } from 'lucide-react';
+import { User, Languages, MapPin, CheckCircle2, Info, Sparkles } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { LANGUAGE_OPTIONS } from '../data/mockData';
+import { useLanguagePreference } from '../context/LanguageContext';
+import {
+  LANGUAGE_MODES,
+  MANUAL_OVERRIDE_OPTIONS,
+  getLocaleLabel,
+} from '../utils/languageConfig';
 import heroEntrepreneur from '../assets/hero-entrepreneur.png';
 
 export default function SettingsPage() {
+  const { languagePreference, setAutoMode, setManualOverride } = useLanguagePreference();
   const [name, setName] = useState('Lakshmi Devi');
   const [village, setVillage] = useState('Tenali, Guntur District');
   const [business, setBusiness] = useState('Lakshmi Homemade Pickles & Snacks');
-  const [language, setLanguage] = useState('te');
   const [saved, setSaved] = useState(false);
 
-  const selectedLangObj = LANGUAGE_OPTIONS.find((l) => l.id === language) || LANGUAGE_OPTIONS[0];
+  const selectedLabel =
+    languagePreference.mode === LANGUAGE_MODES.AUTO
+      ? 'Automatic detection (default)'
+      : `Manual override: ${getLocaleLabel(languagePreference.overrideLocale)}`;
 
   const handleSave = (e) => {
     e.preventDefault();
@@ -108,48 +116,92 @@ export default function SettingsPage() {
               <Languages className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-xl font-bold text-ink">Language Preference</h2>
+              <h2 className="text-xl font-bold text-ink">Language Detection &amp; Override</h2>
               <p className="text-xs text-ink-muted">
-                Choose how SheWorks AI greets and guides you
+                Automatic detection is the default; manual override is optional
               </p>
             </div>
           </div>
 
-          <div className="grid gap-3.5">
-            {LANGUAGE_OPTIONS.map((opt) => {
-              const active = language === opt.id;
+          {/* Default: Automatic Multilingual Detection */}
+          <button
+            type="button"
+            onClick={() => {
+              setAutoMode();
+              setSaved(false);
+            }}
+            className={`w-full text-left rounded-3xl border p-5 transition-all duration-200 ${
+              languagePreference.mode === LANGUAGE_MODES.AUTO
+                ? 'border-sage-500 bg-sage-50/90 shadow-card ring-2 ring-sage-200'
+                : 'border-cream-300 bg-cream-50/60 hover:bg-white hover:border-peach-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-bold text-ink">Automatic Detection</p>
+                  <span className="pill-badge bg-sage-100 text-sage-700 text-[10px]">
+                    <Sparkles className="h-3 w-3" /> Default
+                  </span>
+                </div>
+                <p className="text-xs text-ink-muted mt-1">
+                  Speak or type in any supported language. Once connected to Sarvam Saaras v4, each
+                  turn&apos;s language and code-mixing style are detected automatically and
+                  re-evaluated on every message.
+                </p>
+              </div>
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                  languagePreference.mode === LANGUAGE_MODES.AUTO
+                    ? 'border-sage-600 bg-sage-600 text-white'
+                    : 'border-cream-400 bg-white'
+                }`}
+              >
+                {languagePreference.mode === LANGUAGE_MODES.AUTO && (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+              </span>
+            </div>
+          </button>
+
+          {/* Optional Manual Override */}
+          <div className="space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Optional Manual Override
+            </p>
+            {MANUAL_OVERRIDE_OPTIONS.map((opt) => {
+              const active =
+                languagePreference.mode === LANGUAGE_MODES.MANUAL &&
+                languagePreference.overrideLocale === opt.id;
               return (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => {
-                    setLanguage(opt.id);
+                    setManualOverride(opt.id);
                     setSaved(false);
                   }}
-                  className={`w-full text-left rounded-3xl border p-5 transition-all duration-200 ${
+                  className={`w-full text-left rounded-3xl border p-4 transition-all duration-200 ${
                     active
-                      ? 'border-sage-500 bg-sage-50/90 shadow-card ring-2 ring-sage-200'
+                      ? 'border-peach-400 bg-peach-50/90 shadow-card ring-2 ring-peach-200'
                       : 'border-cream-300 bg-cream-50/60 hover:bg-white hover:border-peach-200'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-base font-bold text-ink">{opt.label}</p>
+                      <p className="text-sm font-bold text-ink">{opt.label}</p>
                       <p className="text-xs text-ink-muted mt-0.5">{opt.subtitle}</p>
                     </div>
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                         active
-                          ? 'border-sage-600 bg-sage-600 text-white'
+                          ? 'border-peach-500 bg-peach-500 text-white'
                           : 'border-cream-400 bg-white'
                       }`}
                     >
                       {active && <CheckCircle2 className="h-4 w-4" />}
                     </span>
                   </div>
-                  <p className="mt-3 rounded-2xl bg-white/90 border border-cream-200 px-3.5 py-2.5 text-xs font-medium text-ink-soft font-telugu">
-                    {opt.sample}
-                  </p>
                 </button>
               );
             })}
@@ -161,7 +213,7 @@ export default function SettingsPage() {
             </button>
             <div className="flex items-center gap-2 text-xs text-ink-muted">
               <Info className="h-4 w-4 shrink-0" />
-              <span>Phase 1 stores preferences in UI preview state only.</span>
+              <span>Stored in local React state only — no backend persistence yet.</span>
             </div>
           </div>
 
@@ -169,9 +221,9 @@ export default function SettingsPage() {
             <div className="flex items-start gap-2.5 rounded-2xl border border-sage-200 bg-sage-50 p-4 text-xs text-sage-700 animate-fade-up">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                Preview updated for <strong>{name}</strong> with preferred language{' '}
-                <strong>{selectedLangObj.label}</strong>. Full multi-language translation and
-                account persistence will arrive in a future phase.
+                Preview updated for <strong>{name}</strong> with language setting:{' '}
+                <strong>{selectedLabel}</strong>. Live Saaras v4 detection and Bulbul TTS
+                verification activate once the backend is connected.
               </span>
             </div>
           )}
